@@ -1,0 +1,3088 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>뻑뚱지 v2 대시보드 ★ 업데이트 완료</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+:root {
+  --bg: #ffffff; --bg2: #f5f5f4; --bg3: #fafaf9;
+  --text: #1a1a1a; --text2: #6b6b6b; --text3: #999;
+  --border: rgba(0,0,0,0.1); --border2: rgba(0,0,0,0.2);
+  --purple: #534AB7; --purple-bg: #EEEDFE; --purple-dark: #3C3489;
+  --red: #E24B4A; --red-bg: #FCEBEB;
+  --green: #1D9E75; --green-bg: #E1F5EE;
+  --amber: #EF9F27; --amber-bg: #FAEEDA;
+  --blue: #378ADD; --blue-bg: #E6F1FB;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1a1a1a; --bg2: #2a2a2a; --bg3: #222;
+    --text: #e8e8e8; --text2: #aaa; --text3: #777;
+    --border: rgba(255,255,255,0.1); --border2: rgba(255,255,255,0.2);
+    --purple-bg: #26215C; --red-bg: #501313; --green-bg: #04342C;
+    --amber-bg: #412402; --blue-bg: #042C53;
+  }
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font); background: var(--bg3); color: var(--text); min-height: 100vh; }
+
+.header {
+  background: var(--bg); border-bottom: 1px solid var(--border);
+  padding: 16px 24px; display: flex; justify-content: space-between; align-items: center;
+}
+.header h1 { font-size: 18px; font-weight: 600; }
+.header .date { font-size: 13px; color: var(--text2); }
+
+.container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+
+.tabs {
+  display: flex; gap: 2px; background: var(--bg2); border-radius: 10px;
+  padding: 4px; margin-bottom: 20px;
+}
+.tab {
+  flex: 1; padding: 10px 16px; font-size: 13px; font-weight: 500;
+  cursor: pointer; border: none; background: none; color: var(--text2);
+  border-radius: 8px; transition: all 0.2s;
+}
+.tab:hover { color: var(--text); }
+.tab.active { background: var(--bg); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+
+.panel { display: none; }
+.panel.active { display: block; }
+
+.metrics {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 12px; margin-bottom: 20px;
+}
+.metric {
+  background: var(--bg); border-radius: 12px; padding: 16px;
+  border: 1px solid var(--border);
+}
+.metric .label { font-size: 12px; color: var(--text2); margin-bottom: 4px; }
+.metric .val { font-size: 24px; font-weight: 600; }
+
+.card {
+  background: var(--bg); border: 1px solid var(--border); border-radius: 12px;
+  padding: 16px; margin-bottom: 16px;
+}
+.card-title { font-size: 14px; font-weight: 600; margin-bottom: 12px; }
+
+.search {
+  width: 100%; padding: 10px 14px; border: 1px solid var(--border);
+  border-radius: 8px; font-size: 13px; background: var(--bg);
+  color: var(--text); margin-bottom: 12px; outline: none;
+}
+.search:focus { border-color: var(--purple); }
+
+.filter-row { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+
+select, .btn, input[type="text"], input[type="number"] {
+  padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px;
+  font-size: 13px; background: var(--bg); color: var(--text); outline: none;
+}
+input[type="text"], input[type="number"] { cursor: text; }
+input[type="text"]:focus, input[type="number"]:focus, select:focus { border-color: var(--purple); }
+input[type="number"] { -moz-appearance: textfield; }
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+.btn-primary {
+  background: var(--purple); color: #fff; border: none;
+  padding: 10px 20px; font-weight: 600; font-size: 13px; border-radius: 8px; cursor: pointer;
+  white-space: nowrap;
+}
+.btn-primary:hover { background: var(--purple-dark); }
+.btn-primary:active { transform: scale(0.98); }
+
+.btn-danger {
+  background: none; color: var(--red); border: 1px solid var(--red);
+  padding: 4px 10px; font-size: 11px; border-radius: 6px; cursor: pointer; font-weight: 500;
+}
+.btn-danger:hover { background: var(--red-bg); }
+
+.btn-outline {
+  background: none; color: var(--text2); border: 1px solid var(--border);
+  padding: 6px 14px; font-size: 12px; border-radius: 8px; cursor: pointer;
+}
+.btn-outline:hover { border-color: var(--text2); color: var(--text); }
+
+.tbl { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+.tbl th {
+  text-align: left; padding: 10px 8px; color: var(--text2); font-weight: 500;
+  border-bottom: 1px solid var(--border2); font-size: 11px;
+  text-transform: uppercase; letter-spacing: 0.5px;
+  white-space: nowrap; overflow: hidden;
+}
+.tbl th.sortable { cursor: pointer; user-select: none; transition: color 0.15s; }
+.tbl th.sortable:hover { color: var(--text); }
+.sort-arrow { font-size: 10px; opacity: 0.4; }
+.sort-arrow.asc::after { content: '▲'; opacity: 1; }
+.sort-arrow.desc::after { content: '▼'; opacity: 1; }
+.tbl td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-overflow: ellipsis; white-space: nowrap; }
+.tbl td:not(:last-child) { overflow: hidden; }
+.tbl tr:hover { background: var(--bg2); }
+.tbl .right { text-align: right; }
+.tbl .center { text-align: center; }
+
+.badge {
+  font-size: 11px; padding: 2px 8px; border-radius: 6px;
+  display: inline-block; font-weight: 500;
+}
+.badge-deal { background: var(--blue-bg); color: var(--blue); }
+.badge-buf { background: var(--green-bg); color: var(--green); }
+.badge-v { background: var(--green-bg); color: var(--green); }
+.badge-n { background: var(--red-bg); color: var(--red); }
+
+.party-card {
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 12px; padding: 16px; margin-bottom: 12px;
+}
+.party-header {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border);
+}
+.party-name { font-weight: 600; font-size: 15px; }
+.party-stats { font-size: 12px; color: var(--text2); }
+.party-section { margin-bottom: 8px; }
+.party-section-header { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.party-label { font-size: 13px; font-weight: 600; }
+.party-avg { font-size: 11px; color: var(--text2); }
+.member-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 5px 0; font-size: 13px; cursor: pointer; border-radius: 6px;
+  transition: background 0.15s, outline 0.15s; padding: 5px 8px; margin: 0 -8px;
+}
+.member-row:hover { background: var(--bg2); }
+.member-row.swap-selected { background: var(--blue-bg); outline: 2px solid var(--blue); }
+.member-row.swap-available { background: var(--bg2); }
+.member-row.swap-available:hover { background: var(--green-bg); }
+.member-row.swap-blocked { opacity: 0.3; cursor: not-allowed; pointer-events: none; }
+.member-row.swap-conflict { background: var(--red-bg); opacity: 0.5; cursor: not-allowed; pointer-events: none; }
+.swap-banner {
+  background: var(--blue-bg); color: var(--blue); font-size: 12px; font-weight: 500;
+  padding: 8px 16px; border-radius: 8px; margin-bottom: 12px;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.swap-banner button { background: var(--blue); color: #fff; border: none; border-radius: 6px;
+  padding: 4px 12px; font-size: 11px; cursor: pointer; }
+.member-row .pin-btn { font-size: 14px; cursor: pointer; opacity: 0.4; transition: opacity 0.2s; margin-left: 8px; background: none; border: none; padding: 2px; line-height: 1; }
+.member-row:hover .pin-btn { opacity: 0.7; }
+.member-row .pin-btn.pinned { opacity: 1 !important; }
+.member-row.is-pinned { background: var(--purple-bg) !important; border-left: 3px solid var(--purple) !important; padding-left: 8px !important; opacity: 1 !important; pointer-events: auto !important; }
+.main-layout { display: flex; transition: all 0.3s; }
+.main-layout .main-content { flex: 1; min-width: 0; transition: all 0.3s; }
+.main-layout .schedule-side-panel {
+  width: 0; overflow: hidden; transition: all 0.3s; flex-shrink: 0;
+}
+.main-layout .schedule-side-panel.open {
+  width: 300px; border-left: 1px solid var(--border); overflow-y: auto;
+  background: var(--bg); padding: 16px;
+}
+.schedule-side-panel .sp-header {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 12px; position: sticky; top: 0; background: var(--bg); padding-bottom: 8px;
+  border-bottom: 1px solid var(--border); z-index: 1;
+}
+.schedule-side-panel .sp-title { font-weight: 600; font-size: 14px; }
+.schedule-side-panel .sp-close { font-size: 20px; cursor: pointer; color: var(--text2); background: none; border: none; line-height: 1; }
+.schedule-side-panel .sp-team { margin-bottom: 14px; }
+.schedule-side-panel .sp-team-header { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.schedule-side-panel .sp-team-name { font-weight: 600; font-size: 13px; }
+.schedule-side-panel .sp-team-count { font-size: 10px; color: var(--text2); }
+.schedule-side-panel .sp-bar { display: flex; gap: 2px; flex-wrap: wrap; }
+.schedule-side-panel .sp-cell { width: 20px; height: 16px; font-size: 8px; display: flex; align-items: center; justify-content: center; border-radius: 2px; }
+.schedule-side-panel .sp-cell-deal { background: var(--blue); color: #fff; }
+.schedule-side-panel .sp-cell-buf { background: var(--green); color: #fff; }
+.schedule-side-panel .sp-cell-empty { background: var(--bg2); color: var(--text3); opacity: 0.4; }
+
+.chart-wrap { position: relative; width: 100%; height: 280px; }
+.info-text { font-size: 11px; color: var(--text3); margin-top: 8px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+.add-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.2fr 0.7fr;
+  gap: 8px; align-items: end;
+  padding: 16px; background: var(--bg2); border-radius: 10px; margin-bottom: 16px;
+}
+.add-form .field { display: flex; flex-direction: column; gap: 4px; }
+.add-form .field label { font-size: 11px; color: var(--text2); font-weight: 500; }
+.add-form .field input, .add-form .field select { width: 100%; }
+
+.empty-state {
+  text-align: center; padding: 48px 20px; color: var(--text3);
+}
+.empty-state .icon { font-size: 36px; margin-bottom: 12px; opacity: 0.3; }
+.empty-state .msg { font-size: 14px; margin-bottom: 4px; }
+.empty-state .sub { font-size: 12px; }
+
+.bulk-actions { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+
+@media (max-width: 800px) {
+  .grid-2 { grid-template-columns: 1fr; }
+  .metrics { grid-template-columns: repeat(2, 1fr); }
+  .tabs { flex-wrap: wrap; }
+  .add-form { grid-template-columns: 1fr 1fr; }
+  .tbl { font-size: 12px; }
+}
+@media (max-width: 500px) {
+  .add-form { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>뻑뚱지 디레지에 공대 관리 대시보드</h1>
+  <div class="date" id="headerDate"></div>
+</div>
+
+<div class="container">
+  <div class="tabs">
+    <button class="tab active" onclick="showTab(0)">공대원 관리</button>
+    <button class="tab" onclick="showTab(1)">자동 편성</button>
+    <button class="tab" onclick="showTab(2)">불참자 확인</button>
+    <button class="tab" onclick="showTab(3)">통계</button>
+  </div>
+
+  <!-- 공대원 관리 -->
+  <div id="p0" class="panel active">
+    <div class="metrics">
+      <div class="metric"><div class="label">총 모험단</div><div class="val" id="metTeamCount">0</div></div>
+      <div class="metric"><div class="label">총 캐릭터</div><div class="val" id="metTotal">0</div></div>
+      <div class="metric"><div class="label">딜러</div><div class="val" id="metDeal">0</div></div>
+      <div class="metric"><div class="label">버퍼</div><div class="val" id="metBuf">0</div></div>
+      <div class="metric"><div class="label">평균 딜점수</div><div class="val" id="metAvgDeal">-</div></div>
+      <div class="metric"><div class="label">평균 버프점수</div><div class="val" id="metAvgBuf">-</div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">공대원 추가</div>
+      <div class="add-form">
+        <div class="field">
+          <label>모험단</label>
+          <input type="text" id="addTeam" placeholder="모험단명">
+        </div>
+        <div class="field">
+          <label>캐릭터명</label>
+          <input type="text" id="addName" placeholder="캐릭터명">
+        </div>
+        <div class="field">
+          <label>직업</label>
+          <select id="addClass"></select>
+        </div>
+        <div class="field">
+          <label>역할</label>
+          <select id="addRole">
+            <option value="딜러">딜러</option>
+            <option value="버퍼">버퍼</option>
+          </select>
+        </div>
+        <div class="field" style="grid-column: 1 / 3;">
+          <label>던담링크</label>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input type="text" id="addDundam" placeholder="https://dundam.xyz/character?server=...&key=..." style="flex:1;">
+            <span id="dundamStatus" style="font-size:12px;white-space:nowrap;"></span>
+          </div>
+        </div>
+        <div class="field">
+          <label id="powerLabel">딜/버프력</label>
+          <input type="number" id="addPower" placeholder="자동입력" min="0">
+        </div>
+        <div class="field">
+          <label>&nbsp;</label>
+          <button class="btn-primary" onclick="addMember()">추가</button>
+        </div>
+      </div>
+      <div class="info-text" id="addMsg"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">공대원 목록</div>
+      <input class="search" id="memberSearch" placeholder="캐릭터명, 모험단, 직업 검색..." oninput="renderTable()">
+      <div class="filter-row">
+        <select id="roleFilter" onchange="renderTable()">
+          <option value="all">전체 역할</option><option value="딜러">딜러</option><option value="버퍼">버퍼</option>
+        </select>
+        <select id="teamFilter" onchange="renderTable()"><option value="all">전체 모험단</option></select>
+        <select id="sortFilter" onchange="colSortKey=null;colSortDir='asc';document.querySelectorAll('.sort-arrow').forEach(el=>el.className='sort-arrow');renderTable()">
+          <option value="team">모험단순</option>
+          <option value="name">이름순</option>
+          <option value="power-desc">딜/버프력 높은순</option>
+          <option value="power-asc">딜/버프력 낮은순</option>
+        </select>
+      </div>
+      <div class="bulk-actions">
+        <button class="btn-outline" onclick="exportCSV()">CSV 내보내기</button>
+        <label class="btn-outline" style="cursor:pointer;">
+          CSV 불러오기
+          <input type="file" accept=".csv" style="display:none;" onchange="importCSV(event)">
+        </label>
+        <button class="btn-outline" onclick="refreshAllDundam()" id="refreshAllBtn">전체 딜 갱신</button>
+        <button class="btn-outline" onclick="openTeamSettings()">모험단 설정</button>
+        <button class="btn-danger" onclick="clearAll()">전체 삭제</button>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="tbl" id="mainTable">
+          <colgroup>
+            <col style="width:10%"><col style="width:10%"><col style="width:12%">
+            <col style="width:6%"><col style="width:12%"><col style="width:10%">
+            <col style="width:7%"><col style="width:8%"><col style="width:13%">
+          </colgroup>
+          <thead><tr>
+            <th class="sortable" onclick="sortTable('team')">모험단 <span id="sort-team" class="sort-arrow"></span></th>
+            <th class="sortable" onclick="sortTable('name')">캐릭터명 <span id="sort-name" class="sort-arrow"></span></th>
+            <th class="sortable" onclick="sortTable('cls')">직업 <span id="sort-cls" class="sort-arrow"></span></th>
+            <th class="sortable" onclick="sortTable('role')">역할 <span id="sort-role" class="sort-arrow"></span></th>
+            <th class="right sortable" onclick="sortTable('deal')">딜점수 <span id="sort-deal" class="sort-arrow"></span></th>
+            <th class="right sortable" onclick="sortTable('buf')">버프점수 <span id="sort-buf" class="sort-arrow"></span></th>
+            <th class="center">던담</th>
+            <th class="center sortable" onclick="sortTable('attend')">참석 <span id="sort-attend" class="sort-arrow"></span></th>
+            <th class="center"></th>
+          </tr></thead>
+          <tbody id="memberTable"></tbody>
+        </table>
+      </div>
+      <div id="emptyState" class="empty-state" style="display:none;">
+        <div class="icon">+</div>
+        <div class="msg">등록된 공대원이 없습니다</div>
+        <div class="sub">위 폼에서 공대원을 추가하거나 CSV를 불러오세요</div>
+      </div>
+      <div class="info-text" id="memberCount"></div>
+    </div>
+  </div>
+
+  <!-- 자동 편성 -->
+  <div id="p1" class="panel">
+    <div class="card">
+      <div class="card-title">편성 설정</div>
+      <div class="filter-row">
+        <select id="groupCount">
+          <option value="1">1기수</option><option value="2">2기수</option>
+          <option value="3">3기수</option><option value="4">4기수</option>
+          <option value="5">5기수</option><option value="6">6기수</option>
+          <option value="7">7기수</option><option value="8">8기수</option>
+          <option value="9">9기수</option><option value="10">10기수</option>
+          <option value="11">11기수</option><option value="12">12기수</option>
+          <option value="13">13기수</option><option value="14">14기수</option>
+          <option value="15">15기수</option><option value="16">16기수</option>
+          <option value="17">17기수</option><option value="18">18기수</option>
+          <option value="19">19기수</option><option value="20">20기수</option>
+          <option value="21">21기수</option><option value="22">22기수</option>
+          <option value="23">23기수</option><option value="24">24기수</option>
+          <option value="25">25기수</option><option value="26">26기수</option>
+          <option value="27">27기수</option><option value="28">28기수</option>
+          <option value="29">29기수</option><option value="30">30기수</option>
+        </select>
+        <button class="btn-primary" onclick="generateRoster()" style="padding:8px 16px;font-size:13px;">공대표 자동 편성</button>
+        <button class="btn" id="lockRosterBtn" onclick="lockRoster()" style="margin-left:6px;padding:8px 16px;font-size:13px;">공대표 고정하기</button>
+        <button class="btn-outline" onclick="showScheduleView()" style="margin-left:6px;padding:8px 16px;font-size:13px;">모험단 스케줄</button>
+        <span style="flex:1;"></span>
+        <button class="btn" onclick="clearAllPins()" style="padding:8px 16px;font-size:13px;color:var(--purple);">핀 전체 해제</button>
+      </div>
+      <div class="info-text">참석(V)인 공대원만 편성 | 기수당 12명 (3파티 × 딜러3+버퍼1) | 같은 모험단은 파티당 1명 | 딜·버프력 균등 배분</div>
+    </div>
+    <div class="main-layout" style="display:flex;gap:0;">
+      <div style="flex:1;min-width:0;">
+        <div id="rosterSummary"></div>
+        <div id="rosterResult"></div>
+      </div>
+      <div id="scheduleSidePanel" class="schedule-side-panel"></div>
+    </div>
+  </div>
+
+  <!-- 불참자 확인 -->
+  <div id="p2" class="panel">
+    <div class="grid-2" style="margin-bottom:16px;">
+      <div class="metric"><div class="label">참석 모험단</div><div class="val" style="color:var(--green);" id="attendV">0</div></div>
+      <div class="metric"><div class="label">불참 모험단</div><div class="val" style="color:var(--red);" id="attendN">0</div></div>
+      <div class="metric"><div class="label">참석 캐릭터</div><div class="val" style="color:var(--green);" id="attendMV">0</div></div>
+      <div class="metric"><div class="label">불참 캐릭터</div><div class="val" style="color:var(--red);" id="attendMN">0</div></div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">모험단 참석 관리</div>
+        <div style="margin-bottom:8px;display:flex;gap:8px;">
+          <button class="btn-outline" onclick="setAllTeamAttend(true)" style="font-size:11px;padding:4px 10px;">전체 참석</button>
+          <button class="btn-outline" onclick="setAllTeamAttend(false)" style="font-size:11px;padding:4px 10px;">전체 불참</button>
+        </div>
+        <div style="max-height:450px;overflow-y:auto;" id="teamAttendList"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">불참 캐릭터 목록</div>
+        <div style="max-height:400px;overflow-y:auto;">
+          <table class="tbl"><thead><tr>
+            <th>모험단</th><th>캐릭터명</th><th>직업</th><th>역할</th><th class="right">딜점수</th><th class="right">버프점수</th>
+          </tr></thead><tbody id="absentTable"></tbody></table>
+        </div>
+        <div style="margin-top:12px;">
+          <div class="card-title">모험단별 불참 현황</div>
+          <div class="chart-wrap"><canvas id="absentChart"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 통계 -->
+  <div id="p3" class="panel">
+    <div id="statsContent"></div>
+  </div>
+</div>
+
+<script>
+// ── 직업 리스트 ──
+const CLASS_LIST = [
+  '웨펀마스터','버서커','소드마스터','데몬슬레이어','베가본드','다크템플러','블레이드',
+  '넨마스터(여)','런처(남)','런처(여)','빙결사','스위프트 마스터','마도학자',
+  '크루세이더(여)','무녀','팔라딘','뱅가드','드래고니안 랜서','히트맨','트러블 슈터',
+  '스페셜리스트','소울브링어','아수라','넨마스터(남)','그래플러(남)','메카닉(남)',
+  '메카닉(여)','스핏파이어(남)','스핏파이어(여)','패러메딕','엘레멘탈 바머','블러드 메이지',
+  '엘레멘탈마스터','소환사','인챈트리스','크루세이더(남)','퇴마사','어벤저','이단심판관',
+  '미스트리스','카오스','다크 랜서','트래블러','헌터','키메라','크리에이터','검귀',
+  '스트라이커(남)','스트라이커(여)','스트리트파이터(남)','스트리트파이터(여)','그래플러(여)',
+  '레인저(남)','레인저(여)','어썰트','디멘션 워커','배틀메이지','인파이터(남)','로그',
+  '사령술사','쿠노이치','드래곤나이트','듀얼리스트','요원','뮤즈','비질란테','다크나이트',
+  '섀도우 댄서','엘븐나이트'
+].sort();
+
+// 직업 셀렉트 채우기
+const classSel = document.getElementById('addClass');
+CLASS_LIST.forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c; classSel.appendChild(o); });
+
+// ── Supabase 연결 ──
+const SUPABASE_URL = 'https://plczbibehpmxijyrfncs.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBsY3piaWJlaHBteGlqeXJmbmNzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcxODg2NTYsImV4cCI6MjA5Mjc2NDY1Nn0.l9zTpO7O0dVW0NpnJaYBp3Jm1NVGVKY_UwLuqv2koIs';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// ── 데이터 ──
+let members = [];
+let nextId = 1;
+let teamPrefs = {};
+let absentTeams = new Set();
+// ── DB 개별 조작 함수 (멀티유저 안전) ──
+async function dbInsertMember(m) {
+  try {
+    const { data, error } = await sb.from('members').insert({
+      team: m.team, name: m.name, cls: m.cls,
+      role: m.role, power: m.power, dundam_link: m.dundamLink || '', attend: m.attend
+    }).select().single();
+    if (error) { console.error('insert error:', error); return null; }
+    return data.id;
+  } catch(e) { console.error('dbInsertMember error:', e); return null; }
+}
+
+async function dbUpdateMember(m) {
+  try {
+    await sb.from('members').update({
+      team: m.team, name: m.name, cls: m.cls,
+      role: m.role, power: m.power, dundam_link: m.dundamLink || '', attend: m.attend
+    }).eq('id', m.id);
+  } catch(e) { console.error('dbUpdateMember error:', e); }
+}
+
+async function dbDeleteMember(id) {
+  try {
+    await sb.from('members').delete().eq('id', id);
+  } catch(e) { console.error('dbDeleteMember error:', e); }
+}
+
+async function dbClearMembers() {
+  try {
+    await sb.from('members').delete().neq('id', 0);
+  } catch(e) { console.error('dbClearMembers error:', e); }
+}
+
+async function dbBulkInsertMembers(list) {
+  try {
+    const rows = list.map(m => ({
+      team: m.team, name: m.name, cls: m.cls,
+      role: m.role, power: m.power, dundam_link: m.dundamLink || '', attend: m.attend
+    }));
+    const { data } = await sb.from('members').insert(rows).select();
+    return data;
+  } catch(e) { console.error('dbBulkInsertMembers error:', e); return []; }
+}
+
+async function dbSaveTeamPrefs() {
+  try {
+    await sb.from('team_prefs').delete().neq('team_name', '');
+    const prefRows = Object.entries(teamPrefs).map(([k, v]) => ({
+      team_name: k, group_pref: v.groupPref || '상관없음',
+      consecutive: !!v.consecutive, leader: !!v.leader
+    }));
+    if (prefRows.length > 0) await sb.from('team_prefs').upsert(prefRows);
+  } catch(e) { console.error('dbSaveTeamPrefs error:', e); }
+}
+
+async function dbSaveAbsentTeams() {
+  try {
+    await sb.from('absent_teams').delete().neq('team_name', '');
+    const absRows = [...absentTeams].map(t => ({ team_name: t }));
+    if (absRows.length > 0) await sb.from('absent_teams').insert(absRows);
+  } catch(e) { console.error('dbSaveAbsentTeams error:', e); }
+}
+
+// 하위 호환용 (CSV import 등 대량 작업)
+async function saveData() {
+  await dbSaveTeamPrefs();
+  await dbSaveAbsentTeams();
+}
+
+async function loadData() {
+  try {
+    // members
+    const { data: mData } = await sb.from('members').select('*').order('id');
+    if (mData && mData.length > 0) {
+      members = mData.map(r => ({
+        id: r.id, team: r.team, name: r.name, cls: r.cls,
+        role: r.role, power: r.power, dundamLink: r.dundam_link || '', attend: r.attend
+      }));
+      nextId = Math.max(...members.map(m => m.id)) + 1;
+    }
+    // team_prefs
+    const { data: pData } = await sb.from('team_prefs').select('*');
+    if (pData) {
+      teamPrefs = {};
+      pData.forEach(r => {
+        teamPrefs[r.team_name] = { groupPref: r.group_pref, consecutive: r.consecutive, leader: r.leader };
+      });
+    }
+    // absent_teams
+    const { data: aData } = await sb.from('absent_teams').select('*');
+    if (aData) absentTeams = new Set(aData.map(r => r.team_name));
+  } catch(e) {
+    console.error('loadData error:', e);
+    members = []; nextId = 1; teamPrefs = {}; absentTeams = new Set();
+  }
+}
+
+// 초기 로드 (비동기)
+async function initApp() {
+  await loadData();
+  refreshTeamFilter(); updateMetrics(); renderTable();
+  loadLockedRoster();
+}
+initApp();
+
+// ── 날짜 ──
+const now = new Date();
+document.getElementById('headerDate').textContent = `${now.getFullYear()}.${String(now.getMonth()+1).padStart(2,'0')}.${String(now.getDate()).padStart(2,'0')}`;
+
+// ── 숫자 포맷 (조/억 단위 — 딜러, 버퍼 자동 구분) ──
+function formatPower(n, role) {
+  if (!n || n <= 0) return '-';
+  // 버퍼 점수는 천만 단위 (ex: 10,310,160) → 그대로 콤마 표시
+  if (role === '버퍼' || n < 100000000) return n.toLocaleString();
+  const jo = Math.floor(n / 1000000000000);
+  const eok = Math.floor((n % 1000000000000) / 100000000);
+  const man = Math.floor((n % 100000000) / 10000);
+  if (jo > 0) return `${jo}조 ${eok.toLocaleString()}억`;
+  if (eok > 0) return `${eok.toLocaleString()}억 ${man.toLocaleString()}만`;
+  if (man > 0) return `${man.toLocaleString()}만`;
+  return n.toLocaleString();
+}
+
+// ── 던담 프록시 ──
+const DUNDAM_PROXY = 'https://plczbibehpmxijyrfncs.supabase.co/functions/v1/dundam-proxy';
+
+async function fetchDundamData(url) {
+  const statusEl = document.getElementById('dundamStatus');
+  const powerInput = document.getElementById('addPower');
+
+  if (!url) url = document.getElementById('addDundam').value.trim();
+  if (!url || !url.includes('dundam.xyz')) {
+    statusEl.innerHTML = '<span style="color:var(--red);">던담 링크를 입력하세요</span>';
+    return;
+  }
+
+  statusEl.innerHTML = '<span style="color:var(--amber);">불러오는 중...</span>';
+
+  try {
+    const resp = await fetch(`${DUNDAM_PROXY}?url=${encodeURIComponent(url)}`);
+    const data = await resp.json();
+    console.log('[던담 DEBUG]', JSON.stringify(data, null, 2));
+
+    if (data.success) {
+      if (data.isBuffer) {
+        // 버퍼: 역할 자동 전환 + 버프점수 입력
+        document.getElementById('addRole').value = '버퍼';
+        const selectedCls = document.getElementById('addClass').value;
+        // 인챈트리스는 4인점수 사용
+        const useScore = (selectedCls === '인챈트리스' && data.buff4Score > 0) ? data.buff4Score : data.buffScore;
+        powerInput.value = useScore;
+        statusEl.innerHTML = `<span style="color:var(--green);">✓ 버프력 ${useScore.toLocaleString()}</span>`;
+      } else {
+        // 딜러: 랭킹 총딜 입력
+        document.getElementById('addRole').value = '딜러';
+        powerInput.value = data.damage;
+        statusEl.innerHTML = `<span style="color:var(--green);">✓ 딜 ${formatPower(data.damage)}</span>`;
+      }
+    } else {
+      statusEl.innerHTML = '<span style="color:var(--amber);">자동추출 실패 — 직접 입력</span>';
+    }
+  } catch (e) {
+    statusEl.innerHTML = '<span style="color:var(--red);">서버 오류</span>';
+  }
+}
+
+// 던담링크 붙여넣기 시 자동 불러오기
+document.getElementById('addDundam').addEventListener('paste', (e) => {
+  setTimeout(() => {
+    const url = document.getElementById('addDundam').value.trim();
+    if (url.includes('dundam.xyz')) fetchDundamData(url);
+  }, 200);
+});
+
+// ── 유틸 ──
+function showTab(i) {
+  document.querySelectorAll('.tab').forEach((t,j) => t.classList.toggle('active', j===i));
+  document.querySelectorAll('.panel').forEach((p,j) => p.classList.toggle('active', j===i));
+  if (i === 2) renderAbsent();
+  if (i === 3) renderStats();
+}
+
+function refreshTeamFilter() {
+  const sel = document.getElementById('teamFilter');
+  const cur = sel.value;
+  const teams = [...new Set(members.map(m => m.team))].sort();
+  sel.innerHTML = '<option value="all">전체 모험단</option>';
+  teams.forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = t; sel.appendChild(o); });
+  sel.value = cur;
+}
+
+function updateMetrics() {
+  const d = members.filter(m => m.role === '딜러');
+  const b = members.filter(m => m.role === '버퍼');
+  const teamCount = new Set(members.map(m => m.team).filter(t => t)).size;
+  document.getElementById('metTeamCount').textContent = teamCount;
+  document.getElementById('metTotal').textContent = members.length;
+  document.getElementById('metDeal').textContent = d.length;
+  document.getElementById('metBuf').textContent = b.length;
+  const dealPower = d.filter(m => m.power > 0);
+  const bufPower = b.filter(m => m.power > 0);
+  document.getElementById('metAvgDeal').textContent = dealPower.length > 0 ? formatPower(Math.round(dealPower.reduce((s,m) => s + m.power, 0) / dealPower.length), '딜러') : '-';
+  document.getElementById('metAvgBuf').textContent = bufPower.length > 0 ? formatPower(Math.round(bufPower.reduce((s,m) => s + m.power, 0) / bufPower.length), '버퍼') : '-';
+}
+
+// ── 추가 ──
+async function addMember() {
+  const team = document.getElementById('addTeam').value.trim();
+  const name = document.getElementById('addName').value.trim();
+  const cls = document.getElementById('addClass').value;
+  const role = document.getElementById('addRole').value;
+  const power = parseInt(document.getElementById('addPower').value) || 0;
+  const dundamLink = document.getElementById('addDundam').value.trim();
+  const msg = document.getElementById('addMsg');
+
+  if (!team || !name) {
+    msg.style.color = 'var(--red)';
+    msg.textContent = '모험단과 캐릭터명을 입력해주세요.';
+    setTimeout(() => msg.textContent = '', 2500);
+    return;
+  }
+  if (members.some(m => m.name === name)) {
+    msg.style.color = 'var(--red)';
+    msg.textContent = '이미 등록된 캐릭터명입니다.';
+    setTimeout(() => msg.textContent = '', 2500);
+    return;
+  }
+
+  const newMember = { id: 0, team, name, cls, role, power, dundamLink, attend: 'V' };
+  const dbId = await dbInsertMember(newMember);
+  if (dbId) { newMember.id = dbId; } else { newMember.id = nextId++; }
+  members.push(newMember);
+
+  msg.style.color = 'var(--green)';
+  msg.textContent = `"${name}" (${cls}) 추가 완료!`;
+  setTimeout(() => msg.textContent = '', 2500);
+
+  document.getElementById('addName').value = '';
+  document.getElementById('addPower').value = '';
+  document.getElementById('addDundam').value = '';
+  document.getElementById('dundamStatus').textContent = '';
+  document.getElementById('addName').focus();
+
+  refreshTeamFilter(); updateMetrics(); renderTable();
+}
+
+// 전체 딜 갱신 (던담링크가 있는 모든 공대원) — 5개씩 병렬 요청
+async function refreshAllDundam() {
+  const withLinks = members.filter(m => m.dundamLink && m.dundamLink.includes('dundam.xyz'));
+  if (withLinks.length === 0) { alert('던담링크가 등록된 공대원이 없습니다.'); return; }
+
+  const btn = document.getElementById('refreshAllBtn');
+  btn.disabled = true;
+  let updated = 0;
+  let done = 0;
+  const BATCH = 5; // 동시 요청 수
+  const changed = []; // DB 업데이트 대상
+
+  for (let i = 0; i < withLinks.length; i += BATCH) {
+    const batch = withLinks.slice(i, i + BATCH);
+    btn.textContent = `갱신 중... (${Math.min(i + BATCH, withLinks.length)}/${withLinks.length})`;
+
+    const results = await Promise.allSettled(batch.map(async m => {
+      const resp = await fetch(`${DUNDAM_PROXY}?url=${encodeURIComponent(m.dundamLink)}`);
+      return { member: m, data: await resp.json() };
+    }));
+
+    for (const r of results) {
+      if (r.status === 'fulfilled' && r.value.data.success) {
+        const { member: m, data } = r.value;
+        if (data.isBuffer) {
+          // 인챈트리스는 4인점수 사용
+          if (m.cls === '인챈트리스' && data.buff4Score > 0) {
+            m.power = data.buff4Score;
+          } else if (data.buffScore > 0) {
+            m.power = data.buffScore;
+          }
+          m.role = '버퍼';
+        } else if (data.damage > 0) {
+          m.power = data.damage; m.role = '딜러';
+        }
+        changed.push(m);
+        updated++;
+      }
+    }
+    // 배치 간 짧은 딜레이 (서버 부하 방지)
+    if (i + BATCH < withLinks.length) await new Promise(r => setTimeout(r, 200));
+  }
+
+  // 변경된 멤버만 DB 업데이트 (5개씩 병렬)
+  btn.textContent = `DB 저장 중... (${changed.length}명)`;
+  for (let i = 0; i < changed.length; i += BATCH) {
+    await Promise.allSettled(changed.slice(i, i + BATCH).map(m => dbUpdateMember(m)));
+  }
+  updateMetrics(); renderTable();
+  btn.disabled = false;
+  btn.textContent = '전체 딜 갱신';
+  alert(`${updated}/${withLinks.length}명 딜 갱신 완료!`);
+}
+
+['addTeam','addName','addPower'].forEach(id => {
+  document.getElementById(id).addEventListener('keydown', e => { if (e.key === 'Enter') addMember(); });
+});
+
+async function deleteMember(id) {
+  const target = members.find(x => x.id === id);
+  if (!confirm(`"${target ? target.name : ''}" 캐릭터를 삭제하시겠습니까?`)) return;
+  members = members.filter(m => m.id !== id);
+  await dbDeleteMember(id);
+  refreshTeamFilter(); updateMetrics(); renderTable();
+}
+
+async function toggleAttend(id) {
+  const m = members.find(m => m.id === id);
+  if (m) { m.attend = m.attend === 'V' ? 'N' : 'V'; await dbUpdateMember(m); renderTable(); }
+}
+
+async function clearAll() {
+  if (!confirm('전체 공대원 데이터를 삭제하시겠습니까?')) return;
+  members = []; nextId = 1;
+  await dbClearMembers();
+  refreshTeamFilter(); updateMetrics(); renderTable();
+}
+
+// ── 테이블 정렬 ──
+let colSortKey = null;
+let colSortDir = 'asc'; // 'asc' | 'desc'
+
+function sortTable(key) {
+  if (colSortKey === key) {
+    colSortDir = colSortDir === 'asc' ? 'desc' : 'asc';
+  } else {
+    colSortKey = key;
+    // 숫자 컬럼은 기본 내림차순, 나머지는 오름차순
+    colSortDir = (key === 'deal' || key === 'buf') ? 'desc' : 'asc';
+  }
+  // 화살표 표시 업데이트
+  document.querySelectorAll('.sort-arrow').forEach(el => { el.className = 'sort-arrow'; });
+  const arrow = document.getElementById('sort-' + key);
+  if (arrow) arrow.className = 'sort-arrow ' + colSortDir;
+  renderTable();
+}
+
+function renderTable() {
+  const q = document.getElementById('memberSearch').value.toLowerCase();
+  const role = document.getElementById('roleFilter').value;
+  const team = document.getElementById('teamFilter').value;
+
+  let filtered = members.filter(m => {
+    if (q && !m.name.toLowerCase().includes(q) && !m.team.toLowerCase().includes(q) && !m.cls.toLowerCase().includes(q)) return false;
+    if (role !== 'all' && m.role !== role) return false;
+    if (team !== 'all' && m.team !== team) return false;
+    return true;
+  });
+
+  // 컬럼 헤더 클릭 정렬
+  if (colSortKey) {
+    const dir = colSortDir === 'asc' ? 1 : -1;
+    filtered.sort((a, b) => {
+      switch (colSortKey) {
+        case 'team': return dir * a.team.localeCompare(b.team, 'ko');
+        case 'name': return dir * a.name.localeCompare(b.name, 'ko');
+        case 'cls': return dir * a.cls.localeCompare(b.cls, 'ko');
+        case 'role': return dir * a.role.localeCompare(b.role, 'ko');
+        case 'deal': {
+          const av = a.role === '딜러' ? a.power : 0;
+          const bv = b.role === '딜러' ? b.power : 0;
+          return dir * (av - bv);
+        }
+        case 'buf': {
+          const av = a.role === '버퍼' ? a.power : 0;
+          const bv = b.role === '버퍼' ? b.power : 0;
+          return dir * (av - bv);
+        }
+        case 'attend': {
+          const av = a.attend === 'V' ? 1 : 0;
+          const bv = b.attend === 'V' ? 1 : 0;
+          return dir * (av - bv);
+        }
+        default: return 0;
+      }
+    });
+  } else {
+    // 기본: 드롭다운 정렬
+    const sort = document.getElementById('sortFilter').value;
+    if (sort === 'team') filtered.sort((a,b) => a.team.localeCompare(b.team) || a.name.localeCompare(b.name));
+    else if (sort === 'name') filtered.sort((a,b) => a.name.localeCompare(b.name));
+    else if (sort === 'power-desc') filtered.sort((a,b) => b.power - a.power);
+    else if (sort === 'power-asc') filtered.sort((a,b) => a.power - b.power);
+  }
+
+  const tb = document.getElementById('memberTable');
+  const empty = document.getElementById('emptyState');
+
+  // 캐릭터명 중복 감지
+  const nameCount = {};
+  members.forEach(m => nameCount[m.name] = (nameCount[m.name]||0) + 1);
+  const dupNames = new Set(Object.entries(nameCount).filter(([_,c]) => c > 1).map(([n]) => n));
+
+  if (members.length === 0) {
+    tb.innerHTML = ''; empty.style.display = 'block';
+  } else {
+    empty.style.display = 'none';
+    tb.innerHTML = filtered.map(m => {
+      const isDup = dupNames.has(m.name);
+      const rowBg = isDup ? (matchMedia('(prefers-color-scheme:dark)').matches ? 'background:rgba(239,159,39,0.15);' : 'background:#FFF3CD;') : '';
+      return `<tr style="${rowBg}">
+      <td title="${m.team}">${m.team}</td>
+      <td style="font-weight:500;${isDup?'color:var(--amber);':''}" title="${m.name}">${m.name}${isDup?' ⚠':''}</td>
+      <td title="${m.cls}">${m.cls}</td>
+      <td><span class="badge ${m.role==='딜러'?'badge-deal':'badge-buf'}">${m.role}</span></td>
+      <td class="right" style="font-weight:600;font-variant-numeric:tabular-nums;${m.role==='딜러'&&m.power>0?'color:var(--blue);':''}" title="${m.role==='딜러'&&m.power>0?m.power.toLocaleString():''}">${m.role==='딜러'?formatPower(m.power,'딜러'):'-'}</td>
+      <td class="right" style="font-weight:600;font-variant-numeric:tabular-nums;${m.role==='버퍼'&&m.power>0?'color:var(--green);':''}" title="${m.role==='버퍼'&&m.power>0?m.power.toLocaleString():''}">${m.role==='버퍼'?formatPower(m.power,'버퍼'):'-'}</td>
+      <td class="center">${m.dundamLink ? `<a href="${m.dundamLink}" target="_blank" style="color:var(--blue);font-size:11px;text-decoration:none;" title="${m.dundamLink}">링크</a>` : '-'}</td>
+      <td class="center"><span class="badge ${m.attend==='V'?'badge-v':'badge-n'}" style="cursor:pointer;" onclick="toggleAttend(${m.id})">${m.attend==='V'?'참석':'불참'}</span></td>
+      <td class="center" style="white-space:nowrap;"><button class="btn" style="font-size:11px;padding:4px 8px;margin-right:4px;" onclick="editMember(${m.id})">수정</button><button class="btn-danger" onclick="deleteMember(${m.id})">삭제</button></td>
+    </tr>`;
+    }).join('');
+  }
+
+  document.getElementById('memberCount').textContent = members.length > 0
+    ? `${filtered.length}명 표시 / 전체 ${members.length}명 (딜러 ${members.filter(m=>m.role==='딜러').length} | 버퍼 ${members.filter(m=>m.role==='버퍼').length})`
+    : '';
+}
+
+// ── CSV ──
+function exportCSV() {
+  if (members.length === 0) { alert('내보낼 데이터가 없습니다.'); return; }
+  let csv = '\uFEFF모험단,캐릭터명,직업,역할,딜/버프력,던담링크,참석\n';
+  members.forEach(m => { csv += `${m.team},${m.name},${m.cls},${m.role},${m.power},"${m.dundamLink||''}",${m.attend}\n`; });
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `공대원_${new Date().toISOString().slice(0,10)}.csv`; a.click();
+}
+
+function importCSV(event) {
+  const file = event.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async function(e) {
+    const lines = e.target.result.split('\n').filter(l => l.trim());
+    let imported = 0;
+    const newMembers = [];
+    for (let i = 1; i < lines.length; i++) {
+      // CSV 파싱: 쉼표 구분하되 URL 내 콤마 처리
+      const line = lines[i];
+      const cols = [];
+      let cur = '', inQuote = false;
+      for (let c = 0; c < line.length; c++) {
+        if (line[c] === '"') { inQuote = !inQuote; }
+        else if (line[c] === ',' && !inQuote) { cols.push(cur.trim()); cur = ''; }
+        else { cur += line[c]; }
+      }
+      cols.push(cur.trim());
+
+      if (cols.length >= 4) {
+        const [team, name, cls, role] = cols;
+        const power = parseInt(cols[4]) || 0;
+        // 던담링크: 5번째 이후 컬럼이 URL의 콤마로 분리됐을 수 있으므로 재결합
+        let dundamLink = '';
+        let attendCol = 'V';
+        if (cols.length >= 6) {
+          // 마지막 컬럼이 V 또는 N이면 참석 컬럼
+          const lastCol = cols[cols.length - 1];
+          if (lastCol === 'V' || lastCol === 'N') {
+            attendCol = lastCol;
+            dundamLink = cols.slice(5, cols.length - 1).join(',');
+          } else {
+            dundamLink = cols.slice(5).join(',');
+          }
+        }
+        if (team && name && !members.some(m => m.name === name)) {
+          newMembers.push({ team, name, cls: cls || '웨펀마스터', role: role === '버퍼' ? '버퍼' : '딜러', power, dundamLink, attend: attendCol === 'N' ? 'N' : 'V' });
+          imported++;
+        }
+      }
+    }
+    if (newMembers.length > 0) {
+      const inserted = await dbBulkInsertMembers(newMembers);
+      if (inserted) { inserted.forEach(r => { members.push({ id: r.id, team: r.team, name: r.name, cls: r.cls, role: r.role, power: r.power, dundamLink: r.dundam_link || '', attend: r.attend }); }); }
+    }
+    refreshTeamFilter(); updateMetrics(); renderTable();
+    alert(`${imported}명 불러오기 완료!`);
+    event.target.value = '';
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+// ── 자동 편성 ──
+function generateRoster() {
+  const gc = parseInt(document.getElementById('groupCount').value);
+
+  const avail = members.filter(m => m.attend === 'V');
+  if (avail.length === 0) {
+    document.getElementById('rosterSummary').innerHTML = '<div class="card"><div class="empty-state"><div class="msg">참석 상태인 공대원이 없습니다</div></div></div>';
+    document.getElementById('rosterResult').innerHTML = ''; return;
+  }
+
+  const allDealers = avail.filter(m => m.role === '딜러');
+  const allBuffers = avail.filter(m => m.role === '버퍼');
+  // 파워 정렬 제거 — 기수/파티 간 평균 분산을 위해 셔플
+  function shuffle(arr) { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; }
+  shuffle(allDealers); shuffle(allBuffers);
+
+  // 기수 초기화 (3파티 × 4명 = 12명)
+  const groups = [];
+  for (let g = 0; g < gc; g++) {
+    groups.push({ id: g+1, parties: [
+      { name: '레드', color: '#E24B4A', members: [], dealSum: 0, bufSum: 0 },
+      { name: '옐로', color: '#EF9F27', members: [], dealSum: 0, bufSum: 0 },
+      { name: '그린', color: '#1D9E75', members: [], dealSum: 0, bufSum: 0 }
+    ]});
+  }
+
+  const unassigned = [];
+  const groupTeams = Array.from({length: gc}, () => new Set());
+  const assigned = new Set(); // 배치된 멤버 id 추적
+
+  // ── 동일인물 모험단 설정 ──
+  // 같은 배열 안의 모험단은 동일인물 → 같은 기수 금지 + 구간 분리
+  // 실제 필요한 기수 수 계산
+  const neededGisus = Math.min(gc, Math.ceil(avail.length / 12));
+
+  // 배열 순서 = 기수 우선순위 (앞에 있는 모험단이 앞기수에 배치)
+  const samePersonGroups = [
+    ['G2', '뚱지단']
+  ];
+
+  // 동일인물 모험단 → 그룹 매핑 (빠른 조회용)
+  const samePersonMap = {}; // teamName → group array
+  for (const group of samePersonGroups) {
+    for (const t of group) samePersonMap[t] = group;
+  }
+
+  // 동일인물 체크: 해당 기수에 동일인물 모험단이 있는지
+  function hasSamePersonConflict(teamName, gi) {
+    const group = samePersonMap[teamName];
+    if (!group) return false;
+    for (const t of group) {
+      if (t !== teamName && groupTeams[gi].has(t)) return true;
+    }
+    return false;
+  }
+
+  // 동일인물 구간 제한 없음 — 같은 기수 충돌만 방지, 자유 배치 후 정렬에서 블록화
+
+  // ── 선호도 기반 정렬: 앞기수 선호 → 상관없음 → 뒷기수 선호 ──
+  function getTeamPriority(m) {
+    const pref = teamPrefs[m.team];
+    if (!pref) return 1; // 상관없음
+    if (pref.groupPref === '앞기수') return 0;
+    if (pref.groupPref === '뒷기수') return 2;
+    return 1;
+  }
+
+  // 파티장 여부 체크 헬퍼
+  function isLeaderTeam(teamName) {
+    return teamPrefs[teamName] && teamPrefs[teamName].leader;
+  }
+  function partyHasLeader(party) {
+    return party.members.some(m => isLeaderTeam(m.team));
+  }
+
+  // ── 핀: 기수 수 변경 시 전체 해제 ──
+  const lastPinGc = parseInt(localStorage.getItem('pinGisuCount') || '0');
+  if (lastPinGc > 0 && lastPinGc !== gc && Object.keys(pinnedMembers).length > 0) {
+    pinnedMembers = {};
+    localStorage.setItem('pinnedMembers', JSON.stringify(pinnedMembers));
+  }
+  localStorage.setItem('pinGisuCount', String(gc));
+
+  // ── 핀 고정 멤버 선배치 ──
+  const partyNameMap = {'레드': 0, '옐로': 1, '그린': 2};
+  const pinPlaced = new Set(); // 실제로 핀 배치 성공한 멤버 ID
+  for (const [midStr, pinInfo] of Object.entries(pinnedMembers)) {
+    const mid = parseInt(midStr);
+    const m = avail.find(x => x.id === mid);
+    if (!m || assigned.has(m.id)) continue;
+    const gi = pinInfo.gisu - 1;
+    if (gi < 0 || gi >= gc) continue;
+    const pi = partyNameMap[pinInfo.party];
+    if (pi === undefined) continue;
+    const party = groups[gi].parties[pi];
+    if (!party) continue;
+    if (m.role === '버퍼' && party.members.filter(x => x.role === '버퍼').length >= 1) continue;
+    if (m.role === '딜러' && party.members.filter(x => x.role === '딜러').length >= 3) continue;
+    if (hasSamePersonConflict(m.team, gi)) continue;
+    party.members.push(m);
+    if (m.role === '딜러') party.dealSum += m.power; else party.bufSum += m.power;
+    assigned.add(m.id);
+    if (m.team) groupTeams[gi].add(m.team);
+    pinPlaced.add(midStr);
+  }
+  // 핀 배치 실패한 멤버는 핀 자동 해제
+  let pinChanged = false;
+  for (const midStr of Object.keys(pinnedMembers)) {
+    if (!pinPlaced.has(midStr)) {
+      delete pinnedMembers[midStr];
+      pinChanged = true;
+    }
+  }
+  if (pinChanged) {
+    localStorage.setItem('pinnedMembers', JSON.stringify(pinnedMembers));
+  }
+
+  // 핀 고정 멤버 ID Set (이후 단계에서 이동 금지)
+  const pinnedIds = new Set([...pinPlaced].map(s => parseInt(s)));
+
+  // ── 0단계: 연공 선호 모험단 먼저 배치 ──
+  // 연공 선호 = 해당 모험단 캐릭터를 연속 기수에 1명씩 배치
+  const consecutiveTeams = [...new Set(avail.map(m => m.team))].filter(t => teamPrefs[t] && teamPrefs[t].consecutive);
+
+  for (const teamName of consecutiveTeams) {
+    const teamMembers = avail.filter(m => m.team === teamName && !assigned.has(m.id));
+    if (teamMembers.length === 0) continue;
+
+    // 앞기수 선호면 0부터, 뒷기수 선호면 실제 필요 기수 끝에서부터, 상관없음이면 0부터
+    const pref = teamPrefs[teamName];
+    let startGi = 0;
+    if (pref.groupPref === '뒷기수') startGi = Math.max(0, neededGisus - teamMembers.length);
+
+    let placed = 0;
+    for (let offset = 0; offset < gc && placed < teamMembers.length; offset++) {
+      const gi = startGi + offset;
+      if (gi >= gc) break;
+      if (groupTeams[gi].has(teamName)) continue; // 이미 이 기수에 같은 모험단 있음
+      if (hasSamePersonConflict(teamName, gi)) continue; // 동일인물 모험단 충돌
+
+      const m = teamMembers[placed];
+      const g = groups[gi];
+
+      // 역할에 맞는 빈 슬롯 찾기 (파티장이면 리더 없는 파티 우선, 없으면 아무 파티)
+      const mIsLeader = isLeaderTeam(m.team);
+      if (m.role === '버퍼') {
+        let candidates = [0,1,2].filter(i => g.parties[i].members.filter(x => x.role === '버퍼').length < 1);
+        if (mIsLeader) {
+          const noLeader = candidates.filter(i => !partyHasLeader(g.parties[i]));
+          if (noLeader.length > 0) candidates = noLeader;
+        }
+        const pi = candidates[0];
+        if (pi !== undefined) {
+          g.parties[pi].members.push(m);
+          g.parties[pi].bufSum += m.power;
+          assigned.add(m.id);
+          groupTeams[gi].add(teamName);
+          placed++;
+        }
+      } else {
+        let candidates = [0,1,2].filter(i => g.parties[i].members.filter(x => x.role === '딜러').length < 3);
+        if (mIsLeader) {
+          const noLeader = candidates.filter(i => !partyHasLeader(g.parties[i]));
+          if (noLeader.length > 0) candidates = noLeader;
+        }
+        if (!samePersonMap[teamName]) candidates.sort((a,b) => g.parties[a].dealSum - g.parties[b].dealSum);
+        const pi = candidates[0];
+        if (pi !== undefined) {
+          g.parties[pi].members.push(m);
+          g.parties[pi].dealSum += m.power;
+          assigned.add(m.id);
+          groupTeams[gi].add(teamName);
+          placed++;
+        }
+      }
+    }
+    // 배치 못한 연공 멤버는 아래 일반 로직에서 처리
+  }
+
+  // ── 남은 멤버를 선호도 순으로 정렬 ──
+  const remainBufs = allBuffers.filter(b => !assigned.has(b.id));
+  const remainDeals = allDealers.filter(d => !assigned.has(d.id));
+
+  // ── 1단계: 멤버별 최적 기수 배치 ──
+  // 각 멤버를 배치 가능한 가장 앞(또는 뒤) 기수에 배치
+  // 버퍼 → 딜러 순서로 배치 (각 기수에 버퍼 먼저 확보)
+  const remainAll = [...remainBufs, ...remainDeals];
+  // 앞기수 선호 → 상관없음 → 뒷기수 선호, 같은 우선순위면 버퍼 먼저
+  remainAll.sort((a,b) => {
+    const pa = getTeamPriority(a), pb = getTeamPriority(b);
+    if (pa !== pb) return pa - pb;
+    // 버퍼 우선 (각 기수에 버퍼 확보)
+    const ra = a.role === '버퍼' ? 0 : 1;
+    const rb = b.role === '버퍼' ? 0 : 1;
+    return ra - rb;
+  });
+
+  for (const m of remainAll) {
+    if (assigned.has(m.id)) continue;
+
+    const pref = teamPrefs[m.team];
+    const isBack = pref && pref.groupPref === '뒷기수';
+
+    // 배치 순서: 앞기수/상관없음은 앞에서부터, 뒷기수는 뒤에서부터
+    const giOrder = isBack
+      ? Array.from({length: gc}, (_, i) => gc - 1 - i)
+      : Array.from({length: gc}, (_, i) => i);
+
+    for (const gi of giOrder) {
+      if (m.team && groupTeams[gi].has(m.team)) continue;
+      if (hasSamePersonConflict(m.team, gi)) continue; // 동일인물 충돌
+      const g = groups[gi];
+      const count = g.parties.reduce((s, p) => s + p.members.length, 0);
+      if (count >= 12) continue;
+
+      let targetP = null;
+      const mIsLeader = isLeaderTeam(m.team);
+
+      if (m.role === '버퍼') {
+        let candidates = [0,1,2].filter(i => g.parties[i].members.filter(x => x.role === '버퍼').length < 1);
+        if (candidates.length === 0) continue;
+        if (mIsLeader) {
+          const noLeader = candidates.filter(i => !partyHasLeader(g.parties[i]));
+          if (noLeader.length > 0) candidates = noLeader;
+        }
+        // 버프합 낮은 파티 우선 (동일인물은 무시)
+        if (!samePersonMap[m.team]) candidates.sort((a,b) => g.parties[a].bufSum - g.parties[b].bufSum);
+        targetP = g.parties[candidates[0]];
+      } else {
+        let candidates = [0,1,2].filter(i => g.parties[i].members.filter(x => x.role === '딜러').length < 3);
+        if (candidates.length === 0) continue;
+        if (mIsLeader) {
+          const noLeader = candidates.filter(i => !partyHasLeader(g.parties[i]));
+          if (noLeader.length > 0) candidates = noLeader;
+        }
+        // 딜합 낮은 파티 우선 (동일인물은 무시)
+        if (!samePersonMap[m.team]) candidates.sort((a,b) => g.parties[a].dealSum - g.parties[b].dealSum);
+        targetP = g.parties[candidates[0]];
+      }
+
+      if (!targetP) continue;
+
+      targetP.members.push(m);
+      if (m.role === '딜러') targetP.dealSum += m.power;
+      else targetP.bufSum += m.power;
+      assigned.add(m.id);
+      if (m.team) groupTeams[gi].add(m.team);
+      break;
+    }
+  }
+
+  // ── 뒷기수 선호 보정: 뒷기수 선호인데 앞기수에 배치된 경우 스왑 시도 ──
+  for (let gi = 0; gi < gc - 1; gi++) {
+    const gMembers = groups[gi].parties.flatMap(p => p.members);
+    for (const m of gMembers) {
+      const pref = teamPrefs[m.team];
+      if (!pref || pref.groupPref !== '뒷기수') continue;
+      // 뒤쪽 기수에서 상관없음인 같은 역할 멤버와 스왑 시도
+      for (let gi2 = gc - 1; gi2 > gi; gi2--) {
+        const g2Members = groups[gi2].parties.flatMap(p => p.members);
+        for (const m2 of g2Members) {
+          if (m2.role !== m.role) continue;
+          const pref2 = teamPrefs[m2.team];
+          if (pref2 && pref2.groupPref === '뒷기수') continue; // 둘 다 뒷기수면 스왑 의미 없음
+          // 모험단 제한 체크: 스왑 후에도 기수 내 중복 없어야 함
+          const g1Teams = new Set(groups[gi].parties.flatMap(p => p.members).filter(x => x.id !== m.id).map(x => x.team).filter(t => t));
+          const g2Teams = new Set(groups[gi2].parties.flatMap(p => p.members).filter(x => x.id !== m2.id).map(x => x.team).filter(t => t));
+          if (m2.team && g1Teams.has(m2.team)) continue;
+          if (m.team && g2Teams.has(m.team)) continue;
+          // 동일인물 체크: 스왑 후 같은 기수 충돌 없어야 함
+          if (hasSamePersonConflict(m2.team, gi) || hasSamePersonConflict(m.team, gi2)) continue;
+          // 스왑 실행
+          if (pinnedIds.has(m.id) || pinnedIds.has(m2.id)) continue;
+          const p1 = groups[gi].parties.find(p => p.members.includes(m));
+          const p2 = groups[gi2].parties.find(p => p.members.includes(m2));
+          p1.members = p1.members.filter(x => x.id !== m.id);
+          p2.members = p2.members.filter(x => x.id !== m2.id);
+          p1.members.push(m2);
+          p2.members.push(m);
+          // dealSum/bufSum 재계산
+          if (m.role === '딜러') {
+            p1.dealSum = p1.dealSum - m.power + m2.power;
+            p2.dealSum = p2.dealSum - m2.power + m.power;
+          } else {
+            p1.bufSum = p1.bufSum - m.power + m2.power;
+            p2.bufSum = p2.bufSum - m2.power + m.power;
+          }
+          // groupTeams 재구축
+          groupTeams[gi] = new Set(groups[gi].parties.flatMap(p => p.members).map(x => x.team).filter(t => t));
+          groupTeams[gi2] = new Set(groups[gi2].parties.flatMap(p => p.members).map(x => x.team).filter(t => t));
+          break;
+        }
+        break; // 한 번 스왑 시도 후 다음 멤버로
+      }
+    }
+  }
+
+  // ── 기수 인원 밸런싱: 앞기수가 뒷기수보다 적으면 멤버 이동 (스왑 포함) ──
+  let balancePass = 0;
+  const MAX_BALANCE = 200;
+  while (balancePass < MAX_BALANCE) {
+    balancePass++;
+    let improved = false;
+
+    for (let i = 0; i < gc - 1 && !improved; i++) {
+      const countI = groups[i].parties.reduce((s,p) => s + p.members.length, 0);
+      if (countI >= 12) continue; // 이미 꽉 참
+      for (let j = i + 1; j < gc && !improved; j++) {
+        const countJ = groups[j].parties.reduce((s,p) => s + p.members.length, 0);
+        if (countJ <= countI) continue;
+
+        const teamsInI = new Set(groups[i].parties.flatMap(p => p.members).map(x => x.team).filter(t => t));
+
+        // ── 1차: 직접 이동 시도 ──
+        let directMoved = false;
+        for (const pJ of groups[j].parties) {
+          for (let mi = pJ.members.length - 1; mi >= 0; mi--) {
+            const m = pJ.members[mi];
+            const mPref = teamPrefs[m.team];
+            if (mPref && mPref.groupPref === '뒷기수') continue;
+            if (m.team && teamsInI.has(m.team)) continue;
+            if (hasSamePersonConflict(m.team, i)) continue; // 동일인물 충돌
+            let targetP = null;
+            if (m.role === '버퍼') {
+              targetP = groups[i].parties.find(p => p.members.filter(x => x.role === '버퍼').length < 1);
+            } else {
+              targetP = groups[i].parties.find(p => p.members.filter(x => x.role === '딜러').length < 3);
+            }
+            if (!targetP) continue;
+            if (pinnedIds.has(m.id)) continue;
+            pJ.members.splice(mi, 1);
+            if (m.role === '딜러') { pJ.dealSum -= m.power; targetP.dealSum += m.power; }
+            else { pJ.bufSum -= m.power; targetP.bufSum += m.power; }
+            targetP.members.push(m);
+            groupTeams[i] = new Set(groups[i].parties.flatMap(p => p.members).map(x => x.team).filter(t => t));
+            groupTeams[j] = new Set(groups[j].parties.flatMap(p => p.members).map(x => x.team).filter(t => t));
+            directMoved = true;
+            improved = true;
+            break;
+          }
+          if (directMoved) break;
+        }
+        if (directMoved) break;
+
+        // ── 2차: 스왑으로 모험단 충돌 해소 후 이동 ──
+        // gisu j에서 이동하고 싶지만 모험단 중복으로 못하는 멤버(mJ)를
+        // gisu i의 멤버(mI)와 같은 역할 교환 → 충돌 해소 후 다음 패스에서 직접 이동
+        const teamsInJ = new Set(groups[j].parties.flatMap(p => p.members).map(x => x.team).filter(t => t));
+        let swapped = false;
+        for (const pJ of groups[j].parties) {
+          for (const mJ of pJ.members) {
+            const mJPref = teamPrefs[mJ.team];
+            if (mJPref && mJPref.groupPref === '뒷기수') continue;
+            if (!mJ.team || !teamsInI.has(mJ.team)) continue; // 모험단 충돌 있는 멤버만
+
+            for (const pI of groups[i].parties) {
+              for (const mI of pI.members) {
+                if (mI.role !== mJ.role) continue;
+                if (mI.team === mJ.team) continue;
+                const mIPref = teamPrefs[mI.team];
+                if (mIPref && mIPref.groupPref === '앞기수') continue; // 앞기수 선호는 뒤로 안보냄
+                if (mI.team && teamsInJ.has(mI.team)) continue; // mI의 모험단이 gisu j에 이미 있음
+                // 동일인물 같은 기수 충돌 체크
+                if (hasSamePersonConflict(mJ.team, i) || hasSamePersonConflict(mI.team, j)) continue;
+
+                // 스왑 후에도 mJ 모험단이 gisu i에 중복인지 확인 (mI 제거 후)
+                const remainTeamsI = new Set(
+                  groups[i].parties.flatMap(p => p.members)
+                    .filter(x => x.id !== mI.id)
+                    .map(x => x.team).filter(t => t)
+                );
+                if (remainTeamsI.has(mJ.team)) continue;
+
+                // 스왑 실행: mI ↔ mJ
+                if (pinnedIds.has(mI.id) || pinnedIds.has(mJ.id)) continue;
+                pI.members = pI.members.filter(x => x.id !== mI.id);
+                pJ.members = pJ.members.filter(x => x.id !== mJ.id);
+                pI.members.push(mJ);
+                pJ.members.push(mI);
+                if (mJ.role === '딜러') {
+                  pI.dealSum = pI.dealSum - mI.power + mJ.power;
+                  pJ.dealSum = pJ.dealSum - mJ.power + mI.power;
+                } else {
+                  pI.bufSum = pI.bufSum - mI.power + mJ.power;
+                  pJ.bufSum = pJ.bufSum - mJ.power + mI.power;
+                }
+                groupTeams[i] = new Set(groups[i].parties.flatMap(p => p.members).map(x => x.team).filter(t => t));
+                groupTeams[j] = new Set(groups[j].parties.flatMap(p => p.members).map(x => x.team).filter(t => t));
+                swapped = true;
+                improved = true;
+                break;
+              }
+              if (swapped) break;
+            }
+            if (swapped) break;
+          }
+          if (swapped) break;
+        }
+      }
+    }
+
+    if (!improved) break;
+  }
+
+  // 미배치 인원 수집
+  avail.forEach(m => { if (!assigned.has(m.id)) unassigned.push(m); });
+
+  // ── 미배치 멤버 구제: 기수 내 멤버 재배치로 자리 확보 ──
+  let rescuePass = 0;
+  while (rescuePass < 100 && unassigned.length > 0) {
+    rescuePass++;
+    let rescued = false;
+    for (let ui = unassigned.length - 1; ui >= 0; ui--) {
+      const m = unassigned[ui];
+
+      // 1차: 빈 슬롯이 있는 기수에 직접 배치 시도
+      for (let gi = 0; gi < gc; gi++) {
+        if (m.team && groupTeams[gi].has(m.team)) continue;
+        if (hasSamePersonConflict(m.team, gi)) continue;
+        const g = groups[gi];
+        const count = g.parties.reduce((s,p) => s + p.members.length, 0);
+        if (count >= 12) continue;
+        let targetP = null;
+        if (m.role === '버퍼') {
+          const c = [0,1,2].filter(i => g.parties[i].members.filter(x => x.role === '버퍼').length < 1);
+          if (c.length > 0) targetP = g.parties[c[0]];
+        } else {
+          const c = [0,1,2].filter(i => g.parties[i].members.filter(x => x.role === '딜러').length < 3);
+          if (c.length > 0) { c.sort((a,b) => g.parties[a].members.length - g.parties[b].members.length); targetP = g.parties[c[0]]; }
+        }
+        if (!targetP) continue;
+        targetP.members.push(m);
+        if (m.role === '딜러') targetP.dealSum += m.power; else targetP.bufSum += m.power;
+        assigned.add(m.id);
+        if (m.team) groupTeams[gi].add(m.team);
+        unassigned.splice(ui, 1);
+        rescued = true;
+        break;
+      }
+      if (rescued) break;
+
+      // 2차: 역할 슬롯이 없는 경우 → 기존 멤버를 다른 기수로 이동시켜 자리 확보
+      for (let gi = 0; gi < gc; gi++) {
+        if (m.team && groupTeams[gi].has(m.team)) continue;
+        if (hasSamePersonConflict(m.team, gi)) continue;
+        const g = groups[gi];
+        const count = g.parties.reduce((s,p) => s + p.members.length, 0);
+        if (count >= 12) continue;
+
+        // 이 기수에 m.role 슬롯이 없음 → 같은 역할 멤버를 빼서 다른 기수로
+        const sameRoleMembers = g.parties.flatMap((p,pi) =>
+          p.members.filter(x => x.role === m.role).map(x => ({member: x, party: p, partyIdx: pi}))
+        );
+
+        for (const {member: x, party: srcP} of sameRoleMembers) {
+          // x를 다른 기수로 이동할 수 있는지 확인
+          for (let gi2 = 0; gi2 < gc; gi2++) {
+            if (gi2 === gi) continue;
+            if (x.team && groupTeams[gi2].has(x.team)) continue;
+            if (hasSamePersonConflict(x.team, gi2)) continue;
+            const g2 = groups[gi2];
+            const count2 = g2.parties.reduce((s,p) => s + p.members.length, 0);
+            if (count2 >= 12) continue;
+
+            let destP = null;
+            if (x.role === '버퍼') {
+              const c = [0,1,2].filter(i => g2.parties[i].members.filter(z => z.role === '버퍼').length < 1);
+              if (c.length > 0) destP = g2.parties[c[0]];
+            } else {
+              const c = [0,1,2].filter(i => g2.parties[i].members.filter(z => z.role === '딜러').length < 3);
+              if (c.length > 0) destP = g2.parties[c.sort((a,b) => g2.parties[a].dealSum - g2.parties[b].dealSum)[0]];
+            }
+            if (!destP) continue;
+
+            // x를 gi → gi2로 이동
+            if (pinnedIds.has(x.id)) continue;
+            srcP.members = srcP.members.filter(z => z.id !== x.id);
+            if (x.role === '딜러') { srcP.dealSum -= x.power; destP.dealSum += x.power; }
+            else { srcP.bufSum -= x.power; destP.bufSum += x.power; }
+            destP.members.push(x);
+            if (x.team) groupTeams[gi2].add(x.team);
+            groupTeams[gi] = new Set(groups[gi].parties.flatMap(p => p.members).map(z => z.team).filter(t => t));
+
+            // m을 gi에 배치 (빈 슬롯 생김)
+            let mTargetP = null;
+            if (m.role === '버퍼') {
+              const c = [0,1,2].filter(i => g.parties[i].members.filter(z => z.role === '버퍼').length < 1);
+              if (c.length > 0) mTargetP = g.parties[c[0]];
+            } else {
+              const c = [0,1,2].filter(i => g.parties[i].members.filter(z => z.role === '딜러').length < 3);
+              if (c.length > 0) mTargetP = g.parties[c.sort((a,b) => g.parties[a].dealSum - g.parties[b].dealSum)[0]];
+            }
+            if (mTargetP) {
+              mTargetP.members.push(m);
+              if (m.role === '딜러') mTargetP.dealSum += m.power; else mTargetP.bufSum += m.power;
+              assigned.add(m.id);
+              if (m.team) groupTeams[gi].add(m.team);
+              unassigned.splice(ui, 1);
+              rescued = true;
+            }
+            break;
+          }
+          if (rescued) break;
+        }
+        if (rescued) break;
+      }
+      if (rescued) break;
+    }
+    if (!rescued) break;
+  }
+
+  // ── 최후의 보루: 선호도 무시하고 남은 멤버 강제 배치 ──
+  if (unassigned.length > 0) {
+    for (let ui = unassigned.length - 1; ui >= 0; ui--) {
+      const m = unassigned[ui];
+      for (let gi = 0; gi < gc; gi++) {
+        if (m.team && groupTeams[gi].has(m.team)) continue;
+        if (hasSamePersonConflict(m.team, gi)) continue;
+        const g = groups[gi];
+        const count = g.parties.reduce((s,p) => s + p.members.length, 0);
+        if (count >= 12) continue;
+        let targetP = null;
+        if (m.role === '버퍼') {
+          const c = [0,1,2].filter(i => g.parties[i].members.filter(x => x.role === '버퍼').length < 1);
+          if (c.length > 0) targetP = g.parties[c[0]];
+        } else {
+          const c = [0,1,2].filter(i => g.parties[i].members.filter(x => x.role === '딜러').length < 3);
+          if (c.length > 0) { c.sort((a,b) => g.parties[a].members.length - g.parties[b].members.length); targetP = g.parties[c[0]]; }
+        }
+        if (!targetP) continue;
+        targetP.members.push(m);
+        if (m.role === '딜러') targetP.dealSum += m.power; else targetP.bufSum += m.power;
+        assigned.add(m.id);
+        if (m.team) groupTeams[gi].add(m.team);
+        unassigned.splice(ui, 1);
+        break;
+      }
+    }
+  }
+
+  // ── 빈 슬롯 채우기: 버퍼/딜러 스왑으로 기수 완성 ──
+  // 12명 미만 기수의 빈 역할 슬롯을 다른 기수에서 스왑해서 채움
+  let fillPass = 0;
+  while (fillPass < 100) {
+    fillPass++;
+    let improved = false;
+
+    for (let gi = 0; gi < gc; gi++) {
+      const g = groups[gi];
+      const count = g.parties.reduce((s,p) => s + p.members.length, 0);
+      if (count >= 12) continue;
+
+      for (let pi = 0; pi < 3; pi++) {
+        const party = g.parties[pi];
+        const bufCount = party.members.filter(x => x.role === '버퍼').length;
+        const dealCount = party.members.filter(x => x.role === '딜러').length;
+        const needBuf = bufCount < 1;
+        const needDeal = dealCount < 3;
+        if (!needBuf && !needDeal) continue;
+        const needRole = needBuf ? '버퍼' : '딜러';
+
+        // 다른 기수에서 needRole 멤버를 가져오되, 그 기수가 12명 초과인 경우만
+        // 또는 같은 역할이 여유 있는 기수에서 스왑
+        for (let gi2 = gc - 1; gi2 >= 0; gi2--) {
+          if (gi2 === gi) continue;
+          const g2 = groups[gi2];
+          const count2 = g2.parties.reduce((s,p) => s + p.members.length, 0);
+          if (count2 <= count) continue; // 더 적은 기수에서 빼지 않음
+
+          for (let pi2 = 0; pi2 < 3; pi2++) {
+            const party2 = g2.parties[pi2];
+            const roleMembers = party2.members.filter(x => x.role === needRole);
+            if (roleMembers.length <= (needRole === '버퍼' ? 1 : 1)) continue; // 최소 인원 유지 (버퍼1, 딜러는 2명 이상일때만)
+            if (needRole === '딜러' && roleMembers.length <= 1) continue;
+
+            // 이동 가능한 멤버 찾기
+            for (const m of roleMembers) {
+              if (m.team && groupTeams[gi].has(m.team)) continue;
+              if (hasSamePersonConflict(m.team, gi)) continue;
+
+              // 이동 실행
+              if (pinnedIds.has(m.id)) continue;
+              party2.members = party2.members.filter(x => x.id !== m.id);
+              if (m.role === '딜러') { party2.dealSum -= m.power; party.dealSum += m.power; }
+              else { party2.bufSum -= m.power; party.bufSum += m.power; }
+              party.members.push(m);
+              groupTeams[gi] = new Set(groups[gi].parties.flatMap(p => p.members).map(x => x.team).filter(t => t));
+              groupTeams[gi2] = new Set(groups[gi2].parties.flatMap(p => p.members).map(x => x.team).filter(t => t));
+              improved = true;
+              break;
+            }
+            if (improved) break;
+          }
+          if (improved) break;
+        }
+        if (improved) break;
+      }
+      if (improved) break;
+    }
+    if (!improved) break;
+  }
+
+  // ── 기수 통합: 적은 기수 멤버를 많은 기수로 이동 (촘촘하게) ──
+  let consolidatePass = 0;
+  while (consolidatePass < 200) {
+    consolidatePass++;
+    let moved = false;
+    // 인원 적은 기수부터 처리 (가장 적은 기수의 멤버를 다른 기수로 이동)
+    const giByCount = Array.from({length: gc}, (_, i) => i)
+      .filter(i => groups[i].parties.some(p => p.members.length > 0))
+      .sort((a,b) => {
+        const ca = groups[a].parties.reduce((s,p) => s + p.members.length, 0);
+        const cb = groups[b].parties.reduce((s,p) => s + p.members.length, 0);
+        return ca - cb;
+      });
+    for (const srcGi of giByCount) {
+      const srcCount = groups[srcGi].parties.reduce((s,p) => s + p.members.length, 0);
+      if (srcCount === 0 || srcCount >= 12) continue;
+      // 이 기수의 멤버를 더 많은 기수로 이동 시도
+      for (const srcP of groups[srcGi].parties) {
+        for (let mi = srcP.members.length - 1; mi >= 0; mi--) {
+          const m = srcP.members[mi];
+          // 인원 많은 기수 중 자리 있는 곳 찾기
+          for (const destGi of giByCount) {
+            if (destGi === srcGi) continue;
+            const destCount = groups[destGi].parties.reduce((s,p) => s + p.members.length, 0);
+            if (destCount >= 12) continue;
+            if (destCount < srcCount) continue; // 더 적은 기수로는 안 보냄
+            if (m.team && groupTeams[destGi].has(m.team)) continue;
+            if (hasSamePersonConflict(m.team, destGi)) continue;
+            let destP = null;
+            if (m.role === '버퍼') {
+              const c = [0,1,2].filter(i => groups[destGi].parties[i].members.filter(x => x.role === '버퍼').length < 1);
+              if (c.length > 0) { c.sort((a,b) => groups[destGi].parties[a].bufSum - groups[destGi].parties[b].bufSum); destP = groups[destGi].parties[c[0]]; }
+            } else {
+              const c = [0,1,2].filter(i => groups[destGi].parties[i].members.filter(x => x.role === '딜러').length < 3);
+              if (c.length > 0) { c.sort((a,b) => groups[destGi].parties[a].dealSum - groups[destGi].parties[b].dealSum); destP = groups[destGi].parties[c[0]]; }
+            }
+            if (!destP) continue;
+            if (pinnedIds.has(m.id)) continue;
+            // 이동 실행
+            srcP.members.splice(mi, 1);
+            if (m.role === '딜러') { srcP.dealSum -= m.power; destP.dealSum += m.power; }
+            else { srcP.bufSum -= m.power; destP.bufSum += m.power; }
+            destP.members.push(m);
+            groupTeams[srcGi] = new Set(groups[srcGi].parties.flatMap(p => p.members).map(x => x.team).filter(t => t));
+            groupTeams[destGi] = new Set(groups[destGi].parties.flatMap(p => p.members).map(x => x.team).filter(t => t));
+            moved = true;
+            break;
+          }
+          if (moved) break;
+        }
+        if (moved) break;
+      }
+      if (moved) break;
+    }
+    if (!moved) break;
+  }
+
+  // ── 뒷기수 고립 멤버 강제 앞당기기: 동일인물 구간/선호도 무시 ──
+  let forceForwardPass = 0;
+  while (forceForwardPass < 200) {
+    forceForwardPass++;
+    let fMoved = false;
+    // 인원 적은 기수(6명 이하)에서 멤버를 빈 자리 있는 앞기수로 강제 이동
+    for (let srcGi = gc - 1; srcGi >= 0; srcGi--) {
+      const srcCount = groups[srcGi].parties.reduce((s,p) => s + p.members.length, 0);
+      if (srcCount === 0 || srcCount >= 7) continue; // 7명 이상은 건드리지 않음
+      for (const srcP of groups[srcGi].parties) {
+        for (let mi = srcP.members.length - 1; mi >= 0; mi--) {
+          const m = srcP.members[mi];
+          // 앞기수 중 빈 자리 있는 곳 찾기 (동일인물 구간 무시, 같은 모험단 중복만 체크)
+          for (let destGi = 0; destGi < srcGi; destGi++) {
+            const destCount = groups[destGi].parties.reduce((s,p) => s + p.members.length, 0);
+            if (destCount >= 12) continue;
+            if (m.team && groupTeams[destGi].has(m.team)) continue;
+            // 동일인물 같은 기수 충돌만 체크 (구간 무시)
+            if (hasSamePersonConflict(m.team, destGi)) continue;
+            let destP = null;
+            if (m.role === '버퍼') {
+              const c = [0,1,2].filter(i => groups[destGi].parties[i].members.filter(x => x.role === '버퍼').length < 1);
+              if (c.length > 0) { c.sort((a,b) => groups[destGi].parties[a].bufSum - groups[destGi].parties[b].bufSum); destP = groups[destGi].parties[c[0]]; }
+            } else {
+              const c = [0,1,2].filter(i => groups[destGi].parties[i].members.filter(x => x.role === '딜러').length < 3);
+              if (c.length > 0) { c.sort((a,b) => groups[destGi].parties[a].dealSum - groups[destGi].parties[b].dealSum); destP = groups[destGi].parties[c[0]]; }
+            }
+            if (!destP) continue;
+            if (pinnedIds.has(m.id)) continue;
+            srcP.members.splice(mi, 1);
+            if (m.role === '딜러') { srcP.dealSum -= m.power; destP.dealSum += m.power; }
+            else { srcP.bufSum -= m.power; destP.bufSum += m.power; }
+            destP.members.push(m);
+            groupTeams[srcGi] = new Set(groups[srcGi].parties.flatMap(p => p.members).map(x => x.team).filter(t => t));
+            groupTeams[destGi] = new Set(groups[destGi].parties.flatMap(p => p.members).map(x => x.team).filter(t => t));
+            fMoved = true;
+            break;
+          }
+          if (fMoved) break;
+        }
+        if (fMoved) break;
+      }
+      if (fMoved) break;
+    }
+    if (!fMoved) break;
+  }
+
+    // ── 통합 후 미배치 재시도: 빈 자리에 남은 멤버 채우기 ──
+  if (unassigned.length > 0) {
+    for (let ui = unassigned.length - 1; ui >= 0; ui--) {
+      const m = unassigned[ui];
+      // 인원 많은 기수부터 채우기 (촘촘하게)
+      const giSorted = Array.from({length: gc}, (_, i) => i).sort((a,b) => {
+        const ca = groups[a].parties.reduce((s,p) => s + p.members.length, 0);
+        const cb = groups[b].parties.reduce((s,p) => s + p.members.length, 0);
+        return cb - ca; // 많은 순
+      });
+      for (const gi of giSorted) {
+        const count = groups[gi].parties.reduce((s,p) => s + p.members.length, 0);
+        if (count >= 12) continue;
+        if (m.team && groupTeams[gi].has(m.team)) continue;
+        if (hasSamePersonConflict(m.team, gi)) continue;
+        let targetP = null;
+        if (m.role === '버퍼') {
+          const c = [0,1,2].filter(i => groups[gi].parties[i].members.filter(x => x.role === '버퍼').length < 1);
+          if (c.length > 0) targetP = groups[gi].parties[c[0]];
+        } else {
+          const c = [0,1,2].filter(i => groups[gi].parties[i].members.filter(x => x.role === '딜러').length < 3);
+          if (c.length > 0) { c.sort((a,b) => groups[gi].parties[a].dealSum - groups[gi].parties[b].dealSum); targetP = groups[gi].parties[c[0]]; }
+        }
+        if (!targetP) continue;
+        targetP.members.push(m);
+        if (m.role === '딜러') targetP.dealSum += m.power; else targetP.bufSum += m.power;
+        assigned.add(m.id);
+        if (m.team) groupTeams[gi].add(m.team);
+        unassigned.splice(ui, 1);
+        break;
+      }
+    }
+  }
+
+  // ── 빈 기수 제거 & 인원순 정렬 (앞기수 꽉 채우기) ──
+  const activeGroups = groups.filter(g => g.parties.some(p => p.members.length > 0));
+
+  // 인원 많은 기수를 앞으로 배치 (중간에 비는 기수 방지)
+  // 동일인물 구간 순서 유지 + 뒷기수 선호 뒤로
+  // 기수의 동일인물 구간 번호 계산 (G2=0, 뚱지단=1, 해당없음=-1)
+  function getSamePersonSection(group) {
+    const allM = group.parties.flatMap(p => p.members);
+    for (let si = 0; si < samePersonGroups.length; si++) {
+      for (let ti = 0; ti < samePersonGroups[si].length; ti++) {
+        if (allM.some(m => m.team === samePersonGroups[si][ti])) return si * 100 + ti;
+      }
+    }
+    return -1;
+  }
+  activeGroups.sort((a, b) => {
+    const allA = a.parties.flatMap(p => p.members);
+    const allB = b.parties.flatMap(p => p.members);
+    const countA = allA.length;
+    const countB = allB.length;
+    // 뒷기수 선호 멤버만 있는 기수는 항상 뒤로
+    const hasBackA = allA.every(m => teamPrefs[m.team] && teamPrefs[m.team].groupPref === '뒷기수');
+    const hasBackB = allB.every(m => teamPrefs[m.team] && teamPrefs[m.team].groupPref === '뒷기수');
+    if (hasBackA !== hasBackB) return hasBackA ? 1 : -1;
+    // ① 인원 많은 순 (기수 채우기 최우선)
+    if (countA !== countB) return countB - countA;
+    // ② 동일인물 구간 분리 (G2 앞, 뚱지단 뒤 — 되도록 연속 배치)
+    const secA = getSamePersonSection(a);
+    const secB = getSamePersonSection(b);
+    if (secA !== secB) return secA === -1 ? 1 : (secB === -1 ? -1 : secA - secB);
+    return 0;
+  });
+
+  // ── 핀 그룹 강제 위치 고정: 정렬 후 핀된 멤버의 기수 위치 보장 ──
+  if (Object.keys(pinnedMembers).length > 0) {
+    for (const [midStr, pinInfo] of Object.entries(pinnedMembers)) {
+      const mid = parseInt(midStr);
+      const targetIdx = pinInfo.gisu - 1; // 0-based index
+      if (targetIdx < 0 || targetIdx >= activeGroups.length) continue;
+      // 현재 이 멤버가 어느 그룹에 있는지 찾기
+      const currentIdx = activeGroups.findIndex(g => g.parties.some(p => p.members.some(m => m.id === mid)));
+      if (currentIdx === -1 || currentIdx === targetIdx) continue;
+      // 그룹 위치 스왑: 핀된 멤버의 그룹을 원래 기수 위치로 이동
+      const temp = activeGroups[targetIdx];
+      activeGroups[targetIdx] = activeGroups[currentIdx];
+      activeGroups[currentIdx] = temp;
+    }
+  }
+
+  activeGroups.forEach((g, i) => g.id = i + 1);
+
+  // ── 연속성 보정: 모험단이 쭉 이어지다 빠지는 갭을 스왑으로 메움 ──
+  let contPass = 0;
+  while (contPass < 300) {
+    contPass++;
+    let swapped = false;
+    // 각 모험단별 참여 기수 인덱스 수집
+    const teamGisus = {};
+    activeGroups.forEach((g, gi) => {
+      g.parties.forEach(p => p.members.forEach(m => {
+        if (!m.team) return;
+        if (!teamGisus[m.team]) teamGisus[m.team] = new Set();
+        teamGisus[m.team].add(gi);
+      }));
+    });
+
+    for (const [team, giSet] of Object.entries(teamGisus)) {
+      if (giSet.size < 3) continue; // 3기수 미만은 갭 보정 불필요
+      const sorted = [...giSet].sort((a,b) => a - b);
+      const minGi = sorted[0];
+      const maxGi = sorted[sorted.length - 1];
+
+      // 갭 찾기: minGi ~ maxGi 사이에서 빠진 기수
+      for (let gapGi = minGi + 1; gapGi < maxGi; gapGi++) {
+        if (giSet.has(gapGi)) continue;
+        // gapGi에 team이 없음 → 스왑 대상 찾기
+        // gapGi에 있는 다른 멤버(X)와, 범위 밖 기수에 있는 team 멤버(Y)를 스왑
+        // 범위 밖 = maxGi 쪽 끝의 team 멤버 (밖으로 빼도 연속성 유지되는 것)
+        const outerGi = maxGi; // 가장 끝 기수의 team 멤버를 안쪽으로 당김
+        if (!giSet.has(outerGi)) continue;
+
+        // outerGi에서 team 멤버(Y) 찾기
+        let memberY = null, partyY = null;
+        for (const p of activeGroups[outerGi].parties) {
+          const found = p.members.find(m => m.team === team);
+          if (found) { memberY = found; partyY = p; break; }
+        }
+        if (!memberY) continue;
+
+        // gapGi에서 같은 역할의 다른 멤버(X) 찾기 (X의 모험단이 outerGi에 없어야 함)
+        let memberX = null, partyX = null;
+        const outerTeams = new Set(activeGroups[outerGi].parties.flatMap(p => p.members).map(m => m.team).filter(t => t));
+        const gapTeams = new Set(activeGroups[gapGi].parties.flatMap(p => p.members).map(m => m.team).filter(t => t));
+
+        for (const p of activeGroups[gapGi].parties) {
+          for (const m of p.members) {
+            if (m.role !== memberY.role) continue;
+            if (m.team === team) continue;
+            // X의 모험단이 outerGi에 이미 있으면 안 됨
+            if (m.team && outerTeams.has(m.team)) continue;
+            // Y의 모험단이 gapGi에 이미 있으면 안 됨 (team이 gapGi에 없는 건 확인됨)
+            // 동일인물 충돌 체크
+            if (hasSamePersonConflict(m.team, outerGi)) continue;
+            if (hasSamePersonConflict(team, gapGi)) continue;
+            memberX = m; partyX = p;
+            break;
+          }
+          if (memberX) break;
+        }
+        if (!memberX) continue;
+
+        // 스왑 실행: X를 outerGi로, Y를 gapGi로
+        if (pinnedIds.has(memberX.id) || pinnedIds.has(memberY.id)) continue;
+        partyX.members = partyX.members.filter(z => z.id !== memberX.id);
+        partyY.members = partyY.members.filter(z => z.id !== memberY.id);
+        partyX.members.push(memberY);
+        partyY.members.push(memberX);
+        // dealSum/bufSum 재계산
+        if (memberY.role === '딜러') {
+          partyX.dealSum = partyX.dealSum - memberX.power + memberY.power;
+          partyY.dealSum = partyY.dealSum - memberY.power + memberX.power;
+        } else {
+          partyX.bufSum = partyX.bufSum - memberX.power + memberY.power;
+          partyY.bufSum = partyY.bufSum - memberY.power + memberX.power;
+        }
+        swapped = true;
+        break; // 한 번 스왑 후 다시 전체 재계산
+      }
+      if (swapped) break;
+    }
+    if (!swapped) break;
+  }
+  // 연속성 보정 후 핀 그룹 강제 위치 고정 + 기수 번호 재부여
+  if (Object.keys(pinnedMembers).length > 0) {
+    for (const [midStr, pinInfo] of Object.entries(pinnedMembers)) {
+      const mid = parseInt(midStr);
+      const targetIdx = pinInfo.gisu - 1;
+      if (targetIdx < 0 || targetIdx >= activeGroups.length) continue;
+      const currentIdx = activeGroups.findIndex(g => g.parties.some(p => p.members.some(m => m.id === mid)));
+      if (currentIdx === -1 || currentIdx === targetIdx) continue;
+      const temp = activeGroups[targetIdx];
+      activeGroups[targetIdx] = activeGroups[currentIdx];
+      activeGroups[currentIdx] = temp;
+    }
+  }
+  activeGroups.forEach((g, i) => g.id = i + 1);
+
+  // ── 결과 계산 ──
+  const totalAssigned = activeGroups.reduce((s,g) => s + g.parties.reduce((s2,p) => s2+p.members.length, 0), 0);
+  const assignedDealers = activeGroups.flatMap(g => g.parties.flatMap(p => p.members.filter(m => m.role === '딜러' && m.power > 0)));
+  const avgDealAll = assignedDealers.length ? Math.round(assignedDealers.reduce((s,m) => s+m.power, 0) / assignedDealers.length) : 0;
+  const assignedBuffers = activeGroups.flatMap(g => g.parties.flatMap(p => p.members.filter(m => m.role === '버퍼' && m.power > 0)));
+  const avgBufAll = assignedBuffers.length ? Math.round(assignedBuffers.reduce((s,m) => s+m.power, 0) / assignedBuffers.length) : 0;
+
+  // ── 최종 안전장치: 동일인물 같은 기수 충돌 자동 수정 ──
+  let safetyPass = 0;
+  while (safetyPass < 50) {
+    safetyPass++;
+    let fixed = false;
+    for (let gi = 0; gi < activeGroups.length; gi++) {
+      const g = activeGroups[gi];
+      const allM = g.parties.flatMap(p => p.members);
+      const teams = allM.map(m => m.team).filter(t => t);
+      for (const group of samePersonGroups) {
+        const found = group.filter(t => teams.includes(t));
+        if (found.length <= 1) continue;
+        // 충돌 발생! 두번째 팀의 멤버를 다른 기수로 이동
+        const moveTeam = found[1];
+        for (const p of g.parties) {
+          const mIdx = p.members.findIndex(m => m.team === moveTeam);
+          if (mIdx === -1) continue;
+          const m = p.members[mIdx];
+          if (pinnedIds.has(m.id)) continue; // 핀 멤버는 이동 불가
+          // 이동할 기수 찾기
+          for (let gi2 = 0; gi2 < activeGroups.length; gi2++) {
+            if (gi2 === gi) continue;
+            const g2 = activeGroups[gi2];
+            const count2 = g2.parties.reduce((s,pp) => s + pp.members.length, 0);
+            if (count2 >= 12) continue;
+            const teams2 = g2.parties.flatMap(pp => pp.members).map(mm => mm.team).filter(t => t);
+            if (teams2.includes(m.team)) continue;
+            // 동일인물 충돌 체크
+            let conflict2 = false;
+            const grp = samePersonMap[m.team];
+            if (grp) { for (const t of grp) { if (t !== m.team && teams2.includes(t)) { conflict2 = true; break; } } }
+            if (conflict2) continue;
+            // 역할 슬롯 체크
+            let destP = null;
+            if (m.role === '버퍼') {
+              const c = [0,1,2].filter(i => g2.parties[i].members.filter(x => x.role === '버퍼').length < 1);
+              if (c.length > 0) destP = g2.parties[c[0]];
+            } else {
+              const c = [0,1,2].filter(i => g2.parties[i].members.filter(x => x.role === '딜러').length < 3);
+              if (c.length > 0) destP = g2.parties[c[0]];
+            }
+            if (!destP) continue;
+            // 이동 실행
+            p.members.splice(mIdx, 1);
+            if (m.role === '딜러') { p.dealSum -= m.power; destP.dealSum += m.power; }
+            else { p.bufSum -= m.power; destP.bufSum += m.power; }
+            destP.members.push(m);
+            fixed = true;
+            break;
+          }
+          if (fixed) break;
+        }
+        if (fixed) break;
+      }
+      if (fixed) break;
+    }
+    if (!fixed) break;
+  }
+
+  // 모험단 중복 & 동일인물 중복 & 파티장 중복 경고
+  const warnings = [];
+  activeGroups.forEach(g => {
+    const allMembers = g.parties.flatMap(p => p.members);
+    const teams = allMembers.map(m => m.team).filter(t => t);
+    const dupes = teams.filter((t, i) => teams.indexOf(t) !== i);
+    if (dupes.length > 0) warnings.push(`${g.id}기수: 모험단 중복 (${[...new Set(dupes)].join(', ')})`);
+    // 동일인물 중복 체크
+    for (const group of samePersonGroups) {
+      const found = group.filter(t => teams.includes(t));
+      if (found.length > 1) warnings.push(`${g.id}기수: 동일인물 중복 (${found.join(' + ')})`);
+    }
+  });
+
+  // 가장 강한/약한 기수 계산 (딜합산 기준)
+  let strongestG = null, weakestG = null;
+  if (activeGroups.length > 0) {
+    const groupSums = activeGroups.map(g => ({
+      id: g.id,
+      sum: g.parties.reduce((s, p) => s + p.dealSum, 0)
+    })).filter(x => x.sum > 0);
+    if (groupSums.length > 0) {
+      strongestG = groupSums.reduce((a, b) => a.sum >= b.sum ? a : b);
+      weakestG = groupSums.reduce((a, b) => a.sum <= b.sum ? a : b);
+    }
+  }
+
+  document.getElementById('rosterSummary').innerHTML = `
+    <div class="metrics" style="margin-bottom:16px;">
+      <div class="metric"><div class="label">참여 캐릭터 수</div><div class="val">${avail.length}명</div></div>
+      <div class="metric"><div class="label">배치 완료</div><div class="val">${totalAssigned}명</div></div>
+      <div class="metric"><div class="label">미배치</div><div class="val" style="${unassigned.length>0?'color:var(--red);':''}">${unassigned.length}명</div></div>
+      <div class="metric"><div class="label">가장 강한 기수</div><div class="val" style="color:var(--blue);">${strongestG ? strongestG.id + '기수' : '-'}</div></div>
+      <div class="metric"><div class="label">가장 약한 기수</div><div class="val" style="color:var(--red);">${weakestG ? weakestG.id + '기수' : '-'}</div></div>
+    </div>
+    ${warnings.length > 0 ? `<div class="card" style="border-color:var(--amber);margin-bottom:12px;"><div class="card-title" style="color:var(--amber);">⚠ 모험단 중복 경고</div>${warnings.map(w => `<div style="font-size:12px;color:var(--text2);margin-bottom:4px;">${w}</div>`).join('')}</div>` : ''}`;
+
+  let html = activeGroups.map(g => {
+    const allM = g.parties.flatMap(p => p.members);
+    if (allM.length === 0) return '';
+    const dOnly = allM.filter(m => m.role === '딜러' && m.power > 0);
+    const bOnly = allM.filter(m => m.role === '버퍼' && m.power > 0);
+    const avgDps = dOnly.length ? Math.round(dOnly.reduce((s,m)=>s+m.power,0)/dOnly.length) : 0;
+    const avgBuf = bOnly.length ? Math.round(bOnly.reduce((s,m)=>s+m.power,0)/bOnly.length) : 0;
+    const groupFull = allM.length >= 12;
+    return `<div class="party-card"${!groupFull ? ' style="border-color:var(--red);"' : ''}>
+      <div class="party-header">
+        <span class="party-name" ${!groupFull ? 'style="color:var(--red);"' : ''}>${g.id}기수</span>
+        <span class="party-stats">${allM.length}명 | 딜평균 ${avgDps > 0 ? formatPower(avgDps, '딜러') : '-'} | 버프평균 ${avgBuf > 0 ? formatPower(avgBuf, '버퍼') : '-'}</span>
+        <button class="btn" style="font-size:11px;padding:3px 10px;margin-left:auto;" onclick="copyGisu(${g.id})">&#128203; 복사</button>
+      </div>
+      ${g.parties.map(p => {
+        const pd = p.members.filter(m=>m.role==='딜러'&&m.power>0);
+        const pb = p.members.filter(m=>m.role==='버퍼'&&m.power>0);
+        const pa = pd.length ? Math.round(pd.reduce((s,m)=>s+m.power,0)/pd.length) : 0;
+        const ba = pb.length ? Math.round(pb.reduce((s,m)=>s+m.power,0)/pb.length) : 0;
+        const isFull = p.members.length >= 4;
+        const missing = 4 - p.members.length;
+        return `<div class="party-section"${!isFull ? ' style="border:1px solid var(--red);border-radius:8px;padding:8px;margin-bottom:4px;"' : ''}>
+          <div class="party-section-header">
+            <span class="dot" style="background:${!isFull ? 'var(--red)' : p.color};"></span>
+            <span class="party-label" ${!isFull ? 'style="color:var(--red);"' : ''}>${p.name}</span>
+            <span class="party-avg">${p.members.length}명 | 딜 ${pa>0?formatPower(pa,'딜러'):'-'} | 버프 ${ba>0?formatPower(ba,'버퍼'):'-'}</span>
+          </div>
+          ${!isFull ? `<div style="color:var(--red);font-size:11px;margin:4px 0 6px 16px;font-weight:500;">* 주의: 인원이 ${missing}명 비었습니다.</div>` : ''}
+          ${(() => {
+            const sorted = [...p.members].sort((a,b) => {
+              const aL = teamPrefs[a.team] && teamPrefs[a.team].leader ? 1 : 0;
+              const bL = teamPrefs[b.team] && teamPrefs[b.team].leader ? 1 : 0;
+              return bL - aL;
+            });
+            let crownUsed = false;
+            return sorted.map(m => {
+              const isLdr = teamPrefs[m.team] && teamPrefs[m.team].leader;
+              const showCrown = isLdr && !crownUsed;
+              if (showCrown) crownUsed = true;
+              return `<div class="member-row${isPinned(m.id)?' is-pinned':''}" data-mid="${m.id}" data-gisu="${g.id}" data-role="${m.role}" data-team="${m.team}" data-power="${m.power}" onclick="handleSwapClick(this)"${showCrown&&!isPinned(m.id)?' style="background:var(--amber-bg);border-radius:6px;padding:6px 8px;margin:-2px -8px 2px;"':''}>
+              <span>
+                ${showCrown?'<span style="margin-right:3px;font-size:13px;color:var(--amber);">&#9812;</span>':''}
+                <span class="badge ${m.role==='딜러'?'badge-deal':'badge-buf'}" style="margin-right:4px;font-size:10px;">${m.role}</span>
+                <span style="color:var(--text2);font-size:12px;">${m.team}</span>
+                <span style="margin:0 2px;color:var(--text3);">/</span>
+                <span style="font-weight:500;">${m.name}</span>
+                <span style="margin:0 2px;color:var(--text3);">/</span>
+                <span style="color:var(--text2);font-size:12px;">${m.cls}</span>
+              </span>
+              <span style="display:flex;align-items:center;gap:4px;min-width:100px;justify-content:flex-end;">
+                <span style="font-weight:600;text-align:right;color:${m.role==='딜러'?'var(--blue)':'var(--green)'};">${m.power>0?formatPower(m.power, m.role):'-'}</span>
+                <button class="pin-btn${isPinned(m.id)?' pinned':''}" onclick="event.stopPropagation();togglePin(${m.id},'${g.id}','${p.name}')" title="핀 고정">&#128204;</button>
+              </span>
+            </div>`}).join('');
+          })()}
+        </div>`;
+      }).join('')}
+    </div>`;
+  }).join('');
+
+  // 미배치 인원 표시
+  if (unassigned.length > 0) {
+    html += `<div class="party-card" style="border-color:var(--amber);">
+      <div class="party-header">
+        <span class="party-name" style="color:var(--amber);">미배치 인원</span>
+        <span class="party-stats">${unassigned.length}명</span>
+      </div>
+      ${unassigned.map(m => `<div class="member-row${isPinned(m.id)?' is-pinned':''}" data-mid="${m.id}" data-gisu="0" data-role="${m.role}" data-team="${m.team}" data-power="${m.power}" onclick="handleSwapClick(this)">
+        <span>
+          <span class="badge ${m.role==='딜러'?'badge-deal':'badge-buf'}" style="margin-right:4px;font-size:10px;">${m.role}</span>
+          <span style="color:var(--text2);font-size:12px;">${m.team}</span>
+          <span style="margin:0 2px;color:var(--text3);">/</span>
+          <span style="font-weight:500;">${m.name}</span>
+          <span style="margin:0 2px;color:var(--text3);">/</span>
+          <span style="color:var(--text2);font-size:12px;">${m.cls}</span>
+        </span>
+        <span style="display:flex;align-items:center;gap:4px;min-width:100px;justify-content:flex-end;">
+          <span style="font-weight:600;text-align:right;color:${m.role==='딜러'?'var(--blue)':'var(--green)'};">${m.power>0?formatPower(m.power, m.role):'-'}</span>
+          <button class="pin-btn${isPinned(m.id)?' pinned':''}" onclick="event.stopPropagation();togglePin(${m.id},'0','미배치')" title="핀 고정">&#128204;</button>
+        </span>
+      </div>`).join('')}
+    </div>`;
+  }
+
+  document.getElementById('rosterResult').innerHTML = html;
+
+  // 렌더링 후 핀 시각 효과 강제 적용
+  document.querySelectorAll('.member-row[data-mid]').forEach(row => {
+    const mid = row.dataset.mid;
+    if (pinnedMembers[mid]) {
+      row.classList.add('is-pinned');
+      const btn = row.querySelector('.pin-btn');
+      if (btn) btn.classList.add('pinned');
+    }
+  });
+}
+
+// ── 불참자 ──
+const chartInstances = {};
+function destroyChart(k) { if (chartInstances[k]) { chartInstances[k].destroy(); delete chartInstances[k]; } }
+
+// 불참 모험단 → 해당 캐릭터 attend 동기화
+function syncAbsentTeams() {
+  members.forEach(m => {
+    if (absentTeams.has(m.team)) m.attend = 'N';
+  });
+}
+
+async function toggleTeamAbsent(teamName) {
+  if (absentTeams.has(teamName)) {
+    absentTeams.delete(teamName);
+    members.forEach(m => { if (m.team === teamName) m.attend = 'V'; });
+  } else {
+    absentTeams.add(teamName);
+    members.forEach(m => { if (m.team === teamName) m.attend = 'N'; });
+  }
+  await dbSaveAbsentTeams();
+  const affected = members.filter(m => m.team === teamName);
+  for (const m of affected) { await dbUpdateMember(m); }
+  updateMetrics(); renderTable(); renderAbsent();
+}
+
+async function setAllTeamAttend(attend) {
+  const teams = [...new Set(members.map(m => m.team).filter(t => t))];
+  if (attend) {
+    absentTeams.clear();
+    members.forEach(m => m.attend = 'V');
+  } else {
+    teams.forEach(t => absentTeams.add(t));
+    members.forEach(m => m.attend = 'N');
+  }
+  await dbSaveAbsentTeams();
+  for (const m of members) { await dbUpdateMember(m); }
+  updateMetrics(); renderTable(); renderAbsent();
+}
+
+function renderAbsent() {
+  // 모험단 목록 체크리스트
+  const teams = [...new Set(members.map(m => m.team).filter(t => t))].sort((a,b) => a.localeCompare(b, 'ko'));
+  const presentTeams = teams.filter(t => !absentTeams.has(t));
+  const absentTeamList = teams.filter(t => absentTeams.has(t));
+
+  document.getElementById('attendV').textContent = presentTeams.length;
+  document.getElementById('attendN').textContent = absentTeamList.length;
+
+  const presentMembers = members.filter(m => m.attend === 'V');
+  const absentMembers = members.filter(m => m.attend === 'N');
+  document.getElementById('attendMV').textContent = presentMembers.length;
+  document.getElementById('attendMN').textContent = absentMembers.length;
+
+  // 모험단 체크리스트 렌더
+  document.getElementById('teamAttendList').innerHTML = teams.length === 0
+    ? '<div style="text-align:center;color:var(--text3);padding:24px;">등록된 모험단이 없습니다</div>'
+    : teams.map(t => {
+      const isAbsent = absentTeams.has(t);
+      const count = members.filter(m => m.team === t).length;
+      const teamDealers = members.filter(m => m.team === t && m.role === '딜러').length;
+      const teamBuffers = members.filter(m => m.team === t && m.role === '버퍼').length;
+      return `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid var(--border);${isAbsent?'opacity:0.5;':''}">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <input type="checkbox" ${!isAbsent?'checked':''} onchange="toggleTeamAbsent('${t}')" style="cursor:pointer;width:16px;height:16px;">
+          <div>
+            <div style="font-weight:500;font-size:13px;${isAbsent?'text-decoration:line-through;color:var(--text3);':''}">${t}</div>
+            <div style="font-size:11px;color:var(--text2);">${count}캐릭 (딜러 ${teamDealers} / 버퍼 ${teamBuffers})</div>
+          </div>
+        </div>
+        <span class="badge ${isAbsent?'badge-n':'badge-v'}" style="font-size:10px;">${isAbsent?'불참':'참석'}</span>
+      </div>`;
+    }).join('');
+
+  // 불참 캐릭터 테이블
+  document.getElementById('absentTable').innerHTML = absentMembers.length === 0
+    ? '<tr><td colspan="6" style="text-align:center;color:var(--text3);padding:24px;">불참자가 없습니다</td></tr>'
+    : absentMembers.sort((a,b) => a.team.localeCompare(b.team,'ko') || b.power - a.power).map(m => `<tr>
+        <td>${m.team}</td><td style="font-weight:500;">${m.name}</td><td>${m.cls}</td>
+        <td><span class="badge ${m.role==='딜러'?'badge-deal':'badge-buf'}">${m.role}</span></td>
+        <td class="right" style="font-weight:600;color:var(--blue);">${m.role==='딜러'&&m.power>0?formatPower(m.power,'딜러'):'-'}</td>
+        <td class="right" style="font-weight:600;color:var(--green);">${m.role==='버퍼'&&m.power>0?formatPower(m.power,'버퍼'):'-'}</td>
+      </tr>`).join('');
+
+  // 차트
+  const isDark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const gc2 = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)';
+  const tc = isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)';
+
+  const teamAbs = {};
+  absentMembers.forEach(m => teamAbs[m.team] = (teamAbs[m.team]||0)+1);
+  const sorted = Object.entries(teamAbs).sort((a,b) => b[1]-a[1]);
+
+  destroyChart('absent');
+  if (sorted.length > 0) {
+    chartInstances['absent'] = new Chart(document.getElementById('absentChart'), {
+      type:'bar', data:{labels:sorted.map(s=>s[0]),datasets:[{data:sorted.map(s=>s[1]),backgroundColor:'#E24B4A88',borderColor:'#E24B4A',borderWidth:1}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+        scales:{x:{grid:{display:false},ticks:{color:tc,font:{size:10},maxRotation:45}},y:{grid:{color:gc2},ticks:{color:tc,font:{size:10},stepSize:1}}}}
+    });
+  }
+}
+
+// ── 통계 ──
+function renderStats() {
+  const container = document.getElementById('statsContent');
+  if (members.length === 0) { container.innerHTML = '<div class="card"><div class="empty-state"><div class="msg">등록된 공대원이 없습니다</div></div></div>'; return; }
+
+  const isDark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const gc2 = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)';
+  const tc = isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)';
+  const dealers = members.filter(m => m.role === '딜러');
+  const buffers = members.filter(m => m.role === '버퍼');
+
+  // ── 1. 직업별 인원 ──
+  const clsCount = {};
+  members.forEach(m => clsCount[m.cls] = (clsCount[m.cls]||0) + 1);
+  const clsSorted = Object.entries(clsCount).sort((a,b) => b[1] - a[1]);
+
+  // ── 2. 딜러 랭킹 (상위 10) ──
+  const dealRank = dealers.filter(m => m.power > 0).sort((a,b) => b.power - a.power).slice(0, 10);
+
+  // ── 3. 버퍼 랭킹 (상위 10) ──
+  const bufRank = buffers.filter(m => m.power > 0).sort((a,b) => b.power - a.power).slice(0, 10);
+
+  // ── 4. 딜러 딜량 분포 (억/조 단위) ──
+  const dealersWithPower = dealers.filter(m => m.power > 0);
+
+  // ── 5. 모험단 파워 랭킹 (모험단 내 전체 캐릭 딜평균 + 전체 캐릭 버프력평균) ──
+  const teamPower = {};
+  members.forEach(m => {
+    if (!m.team) return;
+    if (!teamPower[m.team]) teamPower[m.team] = { totalPower: 0, powerCount: 0, count: 0, dealSum: 0, dealCount: 0, bufSum: 0, bufCount: 0 };
+    teamPower[m.team].count++;
+    if (m.power > 0) { teamPower[m.team].totalPower += m.power; teamPower[m.team].powerCount++; }
+    if (m.role === '딜러' && m.power > 0) { teamPower[m.team].dealSum += m.power; teamPower[m.team].dealCount++; }
+    else if (m.role === '버퍼' && m.power > 0) { teamPower[m.team].bufSum += m.power; teamPower[m.team].bufCount++; }
+  });
+  // 점수: 딜평균 + 버프평균*100 (버퍼 스케일이 작으므로 정규화)
+  const teamRank = Object.entries(teamPower).filter(([_,v]) => v.powerCount > 0).map(([name, v]) => {
+    const avgDeal = v.dealCount > 0 ? v.dealSum / v.dealCount : 0;
+    const avgBuf = v.bufCount > 0 ? v.bufSum / v.bufCount : 0;
+    return [name, { ...v, avgDeal, avgBuf, score: avgDeal + avgBuf * 100 }];
+  }).sort((a,b) => b[1].score - a[1].score);
+  const strongest = teamRank[0] || null;
+  const weakest = teamRank.length > 1 ? teamRank[teamRank.length - 1] : null;
+
+  // ── 메달 색상 ──
+  const medal = (i) => i === 0 ? 'color:#EF9F27;' : i === 1 ? 'color:#aaa;' : i === 2 ? 'color:#CD7F32;' : 'color:var(--text3);';
+  const medalIcon = (i) => i === 0 ? '&#9813;' : i === 1 ? '&#9734;' : i === 2 ? '&#9734;' : `${i+1}`;
+
+  // ── 랭킹 바 계산 ──
+  const maxDeal = dealRank.length > 0 ? dealRank[0].power : 1;
+  const maxBuf = bufRank.length > 0 ? bufRank[0].power : 1;
+
+  container.innerHTML = `
+    <!-- 모험단 하이라이트 -->
+    <div class="grid-2" style="margin-bottom:16px;">
+      <div class="card" style="background:linear-gradient(135deg, var(--blue-bg), var(--bg));border-color:var(--blue);">
+        <div style="font-size:11px;color:var(--blue);font-weight:500;margin-bottom:8px;">가장 강력한 모험단</div>
+        ${strongest ? `
+          <div style="font-size:20px;font-weight:600;color:var(--blue);margin-bottom:4px;">${strongest[0]}</div>
+          <div style="font-size:12px;color:var(--text2);">${strongest[1].count}캐릭 | 딜평균 ${strongest[1].dealCount > 0 ? formatPower(Math.round(strongest[1].avgDeal),'딜러') : '-'} | 버프력평균 ${strongest[1].bufCount > 0 ? formatPower(Math.round(strongest[1].avgBuf),'버퍼') : '-'}</div>
+        ` : '<div style="color:var(--text3);">데이터 없음</div>'}
+      </div>
+      <div class="card" style="background:linear-gradient(135deg, var(--red-bg), var(--bg));border-color:var(--red);">
+        <div style="font-size:11px;color:var(--red);font-weight:500;margin-bottom:8px;">노력이 필요한 모험단</div>
+        ${weakest ? `
+          <div style="font-size:20px;font-weight:600;color:var(--red);margin-bottom:4px;">${weakest[0]}</div>
+          <div style="font-size:12px;color:var(--text2);">${weakest[1].count}캐릭 | 딜평균 ${weakest[1].dealCount > 0 ? formatPower(Math.round(weakest[1].avgDeal),'딜러') : '-'} | 버프력평균 ${weakest[1].bufCount > 0 ? formatPower(Math.round(weakest[1].avgBuf),'버퍼') : '-'}</div>
+        ` : '<div style="color:var(--text3);">데이터 없음</div>'}
+      </div>
+    </div>
+
+    <!-- 딜러 & 버퍼 랭킹 -->
+    <div class="grid-2" style="margin-bottom:16px;">
+      <div class="card">
+        <div class="card-title" style="color:var(--blue);">딜러 랭킹 TOP ${dealRank.length}</div>
+        ${dealRank.length === 0 ? '<div style="color:var(--text3);font-size:13px;padding:12px 0;">딜러 데이터 없음</div>' :
+          dealRank.map((m, i) => `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;${i<dealRank.length-1?'border-bottom:1px solid var(--border);':''}">
+            <span style="font-size:${i<3?'16':'12'}px;font-weight:500;min-width:24px;text-align:center;${medal(i)}">${medalIcon(i)}</span>
+            <div style="flex:1;min-width:0;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;">
+                <span style="font-size:12px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${m.team} / ${m.name}</span>
+                <span style="font-size:12px;font-weight:600;color:var(--blue);white-space:nowrap;margin-left:8px;">${formatPower(m.power,'딜러')}</span>
+              </div>
+              <div style="height:4px;background:var(--bg2);border-radius:2px;overflow:hidden;">
+                <div style="height:100%;width:${Math.round(m.power/maxDeal*100)}%;background:var(--blue);border-radius:2px;"></div>
+              </div>
+            </div>
+          </div>`).join('')}
+      </div>
+      <div class="card">
+        <div class="card-title" style="color:var(--green);">버퍼 랭킹 TOP ${bufRank.length}</div>
+        ${bufRank.length === 0 ? '<div style="color:var(--text3);font-size:13px;padding:12px 0;">버퍼 데이터 없음</div>' :
+          bufRank.map((m, i) => `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;${i<bufRank.length-1?'border-bottom:1px solid var(--border);':''}">
+            <span style="font-size:${i<3?'16':'12'}px;font-weight:500;min-width:24px;text-align:center;${medal(i)}">${medalIcon(i)}</span>
+            <div style="flex:1;min-width:0;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;">
+                <span style="font-size:12px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${m.team} / ${m.name}</span>
+                <span style="font-size:12px;font-weight:600;color:var(--green);white-space:nowrap;margin-left:8px;">${formatPower(m.power,'버퍼')}</span>
+              </div>
+              <div style="height:4px;background:var(--bg2);border-radius:2px;overflow:hidden;">
+                <div style="height:100%;width:${Math.round(m.power/maxBuf*100)}%;background:var(--green);border-radius:2px;"></div>
+              </div>
+            </div>
+          </div>`).join('')}
+      </div>
+    </div>
+
+    <!-- 직업별 인원 -->
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-title">직업별 인원</div>
+      <div class="chart-wrap" style="height:${Math.max(200, clsSorted.length * 22)}px;"><canvas id="classChart"></canvas></div>
+    </div>
+
+    <!-- 딜러 딜량 분포 -->
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-title">딜러 딜량 분포</div>
+      <div class="chart-wrap"><canvas id="dpsChart"></canvas></div>
+    </div>
+  `;
+
+  // ── 차트 렌더 ──
+  // 직업별 인원 (가로 바)
+  destroyChart('cls');
+  chartInstances['cls'] = new Chart(document.getElementById('classChart'), {
+    type: 'bar',
+    data: { labels: clsSorted.map(s => s[0]), datasets: [{ data: clsSorted.map(s => s[1]), backgroundColor: '#534AB788', borderColor: '#534AB7', borderWidth: 1 }] },
+    options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+      scales: { x: { grid: { color: gc2 }, ticks: { color: tc, font: { size: 10 }, stepSize: 1 } }, y: { grid: { display: false }, ticks: { color: tc, font: { size: 10 } } } } }
+  });
+
+  // 딜러 딜량 분포 (억/조 단위)
+  if (dealersWithPower.length > 0) {
+    const maxP = Math.max(...dealersWithPower.map(m => m.power));
+    const step = Math.ceil(maxP / 6);
+    const ranges = []; const bins = [];
+    for (let i = 0; i < 6; i++) {
+      const lo = i * step; const hi = (i + 1) * step;
+      ranges.push(`${formatPower(lo,'딜러')}~${formatPower(hi,'딜러')}`);
+      bins.push(dealersWithPower.filter(d => d.power >= lo && d.power < hi).length);
+    }
+    destroyChart('dps');
+    chartInstances['dps'] = new Chart(document.getElementById('dpsChart'), {
+      type: 'bar',
+      data: { labels: ranges, datasets: [{ data: bins, backgroundColor: '#378ADD88', borderColor: '#378ADD', borderWidth: 1 }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+        scales: { x: { grid: { display: false }, ticks: { color: tc, font: { size: 10 }, maxRotation: 30 } }, y: { grid: { color: gc2 }, ticks: { color: tc, font: { size: 10 }, stepSize: 1 } } } }
+    });
+  }
+}
+
+// ── 수정 모달 ──
+let editingId = null;
+
+function editMember(id) {
+  const m = members.find(x => x.id === id);
+  if (!m) return;
+  editingId = id;
+  document.getElementById('editTeam').value = m.team;
+  document.getElementById('editName').value = m.name;
+  document.getElementById('editRole').value = m.role;
+  document.getElementById('editPower').value = m.power || '';
+  document.getElementById('editDundam').value = m.dundamLink || '';
+  document.getElementById('editMsg').textContent = '';
+
+  // 직업 셀렉트 채우기
+  const sel = document.getElementById('editClass');
+  sel.innerHTML = '';
+  CLASS_LIST.forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c; sel.appendChild(o); });
+  sel.value = m.cls;
+
+  document.getElementById('editModal').style.display = 'flex';
+}
+
+function closeEditModal() {
+  document.getElementById('editModal').style.display = 'none';
+  editingId = null;
+}
+
+async function saveEdit() {
+  const m = members.find(x => x.id === editingId);
+  if (!m) return;
+
+  const team = document.getElementById('editTeam').value.trim();
+  const name = document.getElementById('editName').value.trim();
+  const cls = document.getElementById('editClass').value;
+  const role = document.getElementById('editRole').value;
+  const power = parseInt(document.getElementById('editPower').value) || 0;
+  const dundamLink = document.getElementById('editDundam').value.trim();
+  const msg = document.getElementById('editMsg');
+
+  if (!team || !name) {
+    msg.style.color = 'var(--red)';
+    msg.textContent = '모험단과 캐릭터명을 입력해주세요.';
+    setTimeout(() => msg.textContent = '', 2500);
+    return;
+  }
+  // 중복 체크 (본인 제외)
+  if (members.some(x => x.name === name && x.id !== editingId)) {
+    msg.style.color = 'var(--red)';
+    msg.textContent = '이미 등록된 캐릭터명입니다.';
+    setTimeout(() => msg.textContent = '', 2500);
+    return;
+  }
+
+  m.team = team;
+  m.name = name;
+  m.cls = cls;
+  m.role = role;
+  m.power = power;
+  m.dundamLink = dundamLink;
+
+  await dbUpdateMember(m); refreshTeamFilter(); updateMetrics(); renderTable();
+  closeEditModal();
+}
+
+async function editFetchDundam() {
+  const url = document.getElementById('editDundam').value.trim();
+  const status = document.getElementById('editDundamStatus');
+  if (!url || !url.includes('dundam.xyz')) {
+    status.style.color = 'var(--red)';
+    status.textContent = 'dundam.xyz 링크를 입력해주세요.';
+    setTimeout(() => status.textContent = '', 2500);
+    return;
+  }
+  status.style.color = 'var(--text2)';
+  status.textContent = '불러오는 중...';
+  try {
+    const resp = await fetch(`${DUNDAM_PROXY}?url=${encodeURIComponent(url)}`);
+    const data = await resp.json();
+    if (data.success) {
+      if (data.isBuffer) {
+        const editCls = document.getElementById('editClass').value;
+        const editScore = (editCls === '인챈트리스' && data.buff4Score > 0) ? data.buff4Score : data.buffScore;
+        if (editScore > 0) {
+          document.getElementById('editRole').value = '버퍼';
+          document.getElementById('editPower').value = editScore;
+        }
+      } else if (data.damage > 0) {
+        document.getElementById('editRole').value = '딜러';
+        document.getElementById('editPower').value = data.damage;
+      }
+      status.style.color = 'var(--green)';
+      status.textContent = '데이터 불러오기 완료!';
+    } else {
+      status.style.color = 'var(--red)';
+      status.textContent = '데이터를 불러올 수 없습니다.';
+    }
+  } catch(e) {
+    status.style.color = 'var(--red)';
+    status.textContent = '서버 오류';
+  }
+  setTimeout(() => status.textContent = '', 3000);
+}
+
+// 수정 모달 던담 링크 붙여넣기 자동 fetch
+document.addEventListener('DOMContentLoaded', () => {
+  const editDundamInput = document.getElementById('editDundam');
+  if (editDundamInput) {
+    editDundamInput.addEventListener('paste', () => { setTimeout(() => editFetchDundam(), 100); });
+  }
+});
+
+// ── 모험단 설정 ──
+function openTeamSettings() {
+  const teams = [...new Set(members.map(m => m.team).filter(t => t))].sort((a,b) => a.localeCompare(b, 'ko'));
+  if (teams.length === 0) { alert('등록된 모험단이 없습니다.'); return; }
+
+  // 없는 모험단은 기본값 세팅
+  teams.forEach(t => {
+    if (!teamPrefs[t]) teamPrefs[t] = { groupPref: '상관없음', consecutive: false, leader: false };
+    if (teamPrefs[t].leader === undefined) teamPrefs[t].leader = false;
+  });
+
+  const tbody = teams.map(t => {
+    const count = members.filter(m => m.team === t).length;
+    const pref = teamPrefs[t];
+    return `<tr style="border-bottom:0.5px solid var(--border);">
+      <td style="padding:10px 16px;font-weight:500;">${t}</td>
+      <td style="text-align:center;padding:10px 8px;color:var(--text2);">${count}캐릭</td>
+      <td style="padding:10px 12px;">
+        <select class="input" data-team="${t}" data-field="groupPref" style="width:120px;font-size:12px;padding:5px 8px;">
+          <option value="상관없음"${pref.groupPref==='상관없음'?' selected':''}>상관없음</option>
+          <option value="앞기수"${pref.groupPref==='앞기수'?' selected':''}>앞기수 선호</option>
+          <option value="뒷기수"${pref.groupPref==='뒷기수'?' selected':''}>뒷기수 선호</option>
+        </select>
+      </td>
+      <td style="padding:10px 12px;">
+        <select class="input" data-team="${t}" data-field="consecutive" style="width:110px;font-size:12px;padding:5px 8px;">
+          <option value="false"${!pref.consecutive?' selected':''}>상관없음</option>
+          <option value="true"${pref.consecutive?' selected':''}>연공 선호</option>
+        </select>
+      </td>
+      <td style="padding:10px 12px;">
+        <select class="input" data-team="${t}" data-field="leader" style="width:100px;font-size:12px;padding:5px 8px;">
+          <option value="false"${!pref.leader?' selected':''}>해당없음</option>
+          <option value="true"${pref.leader?' selected':''}>파티장</option>
+        </select>
+      </td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('teamSettingsBody').innerHTML = tbody;
+  document.getElementById('teamSettingsCount').textContent = `총 ${teams.length}개 모험단`;
+  document.getElementById('teamSettingsModal').style.display = 'flex';
+}
+
+function closeTeamSettings() {
+  document.getElementById('teamSettingsModal').style.display = 'none';
+}
+
+async function saveTeamSettings() {
+  document.querySelectorAll('#teamSettingsBody select').forEach(sel => {
+    const t = sel.dataset.team;
+    const field = sel.dataset.field;
+    if (!teamPrefs[t]) teamPrefs[t] = { groupPref: '상관없음', consecutive: false, leader: false };
+    if (field === 'consecutive' || field === 'leader') {
+      teamPrefs[t][field] = sel.value === 'true';
+    } else {
+      teamPrefs[t][field] = sel.value;
+    }
+  });
+  await dbSaveTeamPrefs();
+  closeTeamSettings();
+}
+
+// ── 공대표 고정/해제 ──
+let rosterLocked = false;
+
+function lockRoster() {
+  const result = document.getElementById('rosterResult').innerHTML;
+  const summary = document.getElementById('rosterSummary').innerHTML;
+  if (!result || result.trim() === '') {
+    alert('먼저 공대표를 자동 편성해주세요.');
+    return;
+  }
+  if (rosterLocked) {
+    // 고정 해제
+    localStorage.removeItem('lockedRoster');
+    localStorage.removeItem('lockedSummary');
+    rosterLocked = false;
+    document.getElementById('lockRosterBtn').textContent = '공대표 고정하기';
+    document.getElementById('lockRosterBtn').className = 'btn';
+    alert('공대표 고정이 해제되었습니다. 새로고침하면 사라집니다.');
+  } else {
+    // 고정
+    localStorage.setItem('lockedRoster', result);
+    localStorage.setItem('lockedSummary', summary);
+    rosterLocked = true;
+    document.getElementById('lockRosterBtn').textContent = '고정 해제';
+    document.getElementById('lockRosterBtn').className = 'btn-danger';
+    alert('공대표가 고정되었습니다. 새로고침해도 유지됩니다.');
+  }
+}
+
+function loadLockedRoster() {
+  const saved = localStorage.getItem('lockedRoster');
+  const savedSummary = localStorage.getItem('lockedSummary');
+  if (saved) {
+    document.getElementById('rosterResult').innerHTML = saved;
+    if (savedSummary) document.getElementById('rosterSummary').innerHTML = savedSummary;
+    rosterLocked = true;
+    document.getElementById('lockRosterBtn').textContent = '고정 해제';
+    document.getElementById('lockRosterBtn').className = 'btn-danger';
+  }
+}
+
+// ── 모험단 스케줄 뷰 ──
+
+
+// ── 멤버 핀 고정 기능 ──
+let pinnedMembers = JSON.parse(localStorage.getItem('pinnedMembers') || '{}');
+// pinnedMembers = { memberId: { gisu: 3, party: '레드파티' } }
+
+// ── 기수별 공대표 복사 ──
+function copyGisu(gisuId) {
+  const cards = document.querySelectorAll('.party-card');
+  let targetCard = null;
+  cards.forEach(card => {
+    const nameEl = card.querySelector('.party-name');
+    if (nameEl && nameEl.textContent.trim() === gisuId + '기수') targetCard = card;
+  });
+  if (!targetCard) return;
+
+  const sections = targetCard.querySelectorAll('.party-section');
+  let text = '[ ' + gisuId + '기수 ]\n';
+  sections.forEach(sec => {
+    const label = sec.querySelector('.party-label');
+    if (!label) return;
+    text += '● ' + label.textContent.trim() + '\n';
+    const rows = sec.querySelectorAll('.member-row');
+    rows.forEach(row => {
+      const role = row.dataset.role || '';
+      const team = row.dataset.team || '';
+      const nameSpan = row.querySelector('span[style*="font-weight:500"]');
+      const clsSpan = row.querySelectorAll('span[style*="color:var(--text2)"]');
+      const charName = nameSpan ? nameSpan.textContent.trim() : '';
+      const cls = clsSpan.length >= 2 ? clsSpan[1].textContent.trim() : '';
+      text += '  ' + role + ' ' + team + ' / ' + charName + ' / ' + cls + '\n';
+    });
+  });
+
+  navigator.clipboard.writeText(text.trim()).then(() => {
+    const btn = event.target.closest('button');
+    const orig = btn.innerHTML;
+    btn.innerHTML = '&#10003; 복사됨';
+    btn.style.color = 'var(--green)';
+    setTimeout(() => { btn.innerHTML = orig; btn.style.color = ''; }, 1500);
+  }).catch(() => {
+    const ta = document.createElement('textarea');
+    ta.value = text.trim();
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    const btn = event.target.closest('button');
+    const orig = btn.innerHTML;
+    btn.innerHTML = '&#10003; 복사됨';
+    btn.style.color = 'var(--green)';
+    setTimeout(() => { btn.innerHTML = orig; btn.style.color = ''; }, 1500);
+  });
+}
+
+function isPinned(mid) {
+  return !!pinnedMembers[mid];
+}
+
+function togglePin(mid, gisu, partyName) {
+  if (pinnedMembers[mid]) {
+    delete pinnedMembers[mid];
+  } else {
+    pinnedMembers[mid] = { gisu: parseInt(gisu), party: partyName };
+  }
+  localStorage.setItem('pinnedMembers', JSON.stringify(pinnedMembers));
+  // UI 업데이트
+  const row = document.querySelector(`.member-row[data-mid="${mid}"]`);
+  if (row) {
+    const btn = row.querySelector('.pin-btn');
+    if (pinnedMembers[mid]) {
+      row.classList.add('is-pinned');
+      if (btn) btn.classList.add('pinned');
+    } else {
+      row.classList.remove('is-pinned');
+      if (btn) btn.classList.remove('pinned');
+    }
+  }
+}
+
+function clearAllPins() {
+  pinnedMembers = {};
+  localStorage.setItem('pinnedMembers', JSON.stringify(pinnedMembers));
+  document.querySelectorAll('.member-row.is-pinned').forEach(r => r.classList.remove('is-pinned'));
+  document.querySelectorAll('.pin-btn.pinned').forEach(b => b.classList.remove('pinned'));
+}
+
+
+// ── 사이드 패널 스케줄 ──
+function renderSchedulePanel() {
+  const panel = document.getElementById('scheduleSidePanel');
+  if (!panel || !panel.classList.contains('open')) return;
+
+  const rosterResult = document.getElementById('rosterResult');
+  const gisuCards = rosterResult.querySelectorAll('.party-card');
+  if (!gisuCards || gisuCards.length === 0) { panel.innerHTML = '<p style="color:var(--text2);font-size:12px;">공대표를 먼저 편성하세요.</p>'; return; }
+
+  const gisuData = {};
+  let totalGisus = 0;
+  gisuCards.forEach(card => {
+    const header = card.querySelector('.party-name');
+    if (!header) return;
+    const text = header.textContent;
+    const match = text.match(/(\d+)기수/);
+    if (!match) return;
+    const gisuNum = parseInt(match[1]);
+    if (gisuNum > totalGisus) totalGisus = gisuNum;
+    gisuData[gisuNum] = [];
+    card.querySelectorAll('.member-row').forEach(row => {
+      const teamSpan = row.querySelector('span[style*="color:var(--text2)"]');
+      const nameSpan = row.querySelector('span[style*="font-weight:500"]');
+      const roleBadge = row.querySelector('.badge-deal, .badge-buf');
+      const teamName = teamSpan ? teamSpan.textContent.trim() : '';
+      const charName = nameSpan ? nameSpan.textContent.trim() : '';
+      const role = roleBadge ? (roleBadge.classList.contains('badge-buf') ? '버퍼' : '딜러') : '딜러';
+      if (teamName) gisuData[gisuNum].push({team: teamName, name: charName, role});
+    });
+  });
+
+  const teamMap = {};
+  for (const [gisu, mems] of Object.entries(gisuData)) {
+    for (const m of mems) {
+      if (!teamMap[m.team]) teamMap[m.team] = [];
+      teamMap[m.team].push({gisu: parseInt(gisu), role: m.role, name: m.name});
+    }
+  }
+  const sortedTeams = Object.entries(teamMap).sort((a,b) => b[1].length - a[1].length);
+
+  let html = '<div class="sp-header"><span class="sp-title">참여 일정</span><button class="sp-close" id="spCloseBtn">&times;</button></div>';
+  for (const [team, entries] of sortedTeams) {
+    const dCount = entries.filter(e => e.role === '딜러').length;
+    const bCount = entries.filter(e => e.role === '버퍼').length;
+    html += '<div class="sp-team"><div class="sp-team-header">';
+    html += '<span class="sp-team-name">' + team + '</span>';
+    html += '<span class="sp-team-count">' + entries.length + '짓</span>';
+    if (dCount > 0) html += '<span style="background:var(--blue-bg);color:var(--blue);font-size:9px;padding:1px 5px;border-radius:3px;">딜' + dCount + '</span>';
+    if (bCount > 0) html += '<span style="background:var(--green-bg);color:var(--green);font-size:9px;padding:1px 5px;border-radius:3px;">버' + bCount + '</span>';
+    html += '</div><div class="sp-bar">';
+    for (let g = 1; g <= totalGisus; g++) {
+      const inGisu = entries.filter(e => e.gisu === g);
+      if (inGisu.length > 0) {
+        const roles = inGisu.map(e => e.role === '버퍼' ? '버' : '딜').join(' ');
+        const names = inGisu.map(e => e.name).join(', ');
+        const cls = inGisu.some(e => e.role === '버퍼') ? 'sp-cell-buf' : 'sp-cell-deal';
+        html += '<div class="sp-cell ' + cls + '" title="' + g + '기수: ' + names + '">' + roles + '</div>';
+      } else {
+        html += '<div class="sp-cell sp-cell-empty">' + g + '</div>';
+      }
+    }
+    html += '</div></div>';
+  }
+  panel.innerHTML = html;
+  // X 닫기 버튼 이벤트 직접 연결
+  const closeBtn = document.getElementById('spCloseBtn');
+  if (closeBtn) {
+    closeBtn.onclick = function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      document.getElementById('scheduleSidePanel').classList.remove('open');
+    };
+  }
+}
+
+function closeSchedulePanel() {
+  document.getElementById('scheduleSidePanel').classList.remove('open');
+}
+
+function toggleSchedulePanel() {
+  const panel = document.getElementById('scheduleSidePanel');
+  if (panel.classList.contains('open')) {
+    panel.classList.remove('open');
+  } else {
+    panel.classList.add('open');
+    renderSchedulePanel();
+  }
+}
+
+// ── 클릭 스왑 기능 ──
+let swapState = { selected: null }; // {el, mid, gisu, role, team, power}
+
+// 동일인물 그룹 (generateRoster와 동일)
+const swapSamePersonGroups = [['G2', '뚱지단']];
+const swapSamePersonMap = {};
+for (const group of swapSamePersonGroups) {
+  for (const t of group) swapSamePersonMap[t] = group;
+}
+
+function getGisuTeams(gisuNum) {
+  const teams = new Set();
+  document.querySelectorAll(`.member-row[data-gisu="${gisuNum}"]`).forEach(row => {
+    const t = row.dataset.team;
+    if (t) teams.add(t);
+  });
+  return teams;
+}
+
+function checkSwapConflict(selectedEl, targetEl) {
+  const sGisu = parseInt(selectedEl.dataset.gisu);
+  const tGisu = parseInt(targetEl.dataset.gisu);
+  const sTeam = selectedEl.dataset.team;
+  const tTeam = targetEl.dataset.team;
+  const sRole = selectedEl.dataset.role;
+  const tRole = targetEl.dataset.role;
+
+  // 역할 불일치 (미배치→빈슬롯 배치는 역할 무관하게 허용하지 않음)
+  if (sRole !== tRole) return '역할불일치';
+
+  // 같은 기수면 스왑 의미 없음 (둘 다 미배치도 의미 없음)
+  if (sGisu === tGisu) return '같은기수';
+  
+  // 미배치(gisu=0)에서 배치된 멤버로 스왑: 배치된 쪽 기수에 미배치 멤버 팀 충돌만 체크
+  if (sGisu === 0 || tGisu === 0) {
+    const placedGisu = sGisu === 0 ? tGisu : sGisu;
+    const unplacedTeam = sGisu === 0 ? sTeam : tTeam;
+    const placedTeam = sGisu === 0 ? tTeam : sTeam;
+    // 미배치 멤버의 팀이 해당 기수에 이미 있는지 (배치된 멤버 자신 제외)
+    const gisuTeams = getGisuTeams(placedGisu);
+    gisuTeams.delete(placedTeam);
+    if (unplacedTeam && gisuTeams.has(unplacedTeam)) return '모험단중복';
+    // 동일인물 충돌
+    const uGroup = swapSamePersonMap[unplacedTeam];
+    if (uGroup) {
+      for (const t of uGroup) {
+        if (t !== unplacedTeam && gisuTeams.has(t)) return '동일인물';
+      }
+    }
+    return null;
+  }
+
+  // 스왑 후: selected가 tGisu로, target이 sGisu로 이동
+  // tGisu에 sTeam 중복 체크 (target 자신 제외)
+  const tGisuTeams = getGisuTeams(tGisu);
+  tGisuTeams.delete(tTeam); // target이 빠지니까
+  if (sTeam && tGisuTeams.has(sTeam)) return '모험단중복';
+
+  // sGisu에 tTeam 중복 체크 (selected 자신 제외)
+  const sGisuTeams = getGisuTeams(sGisu);
+  sGisuTeams.delete(sTeam); // selected가 빠지니까
+  if (tTeam && sGisuTeams.has(tTeam)) return '모험단중복';
+
+  // 동일인물 충돌: sTeam이 tGisu에서 동일인물 그룹과 충돌
+  const sGroup = swapSamePersonMap[sTeam];
+  if (sGroup) {
+    for (const t of sGroup) {
+      if (t !== sTeam && tGisuTeams.has(t)) return '동일인물';
+    }
+  }
+  const tGroup = swapSamePersonMap[tTeam];
+  if (tGroup) {
+    for (const t of tGroup) {
+      if (t !== tTeam && sGisuTeams.has(t)) return '동일인물';
+    }
+  }
+
+  return null; // 충돌 없음
+}
+
+function handleSwapClick(el) {
+  if (!swapState.selected) {
+    // 1단계: 선택
+    swapState.selected = el;
+    el.classList.add('swap-selected');
+
+    // 배너 표시
+    let banner = document.getElementById('swapBanner');
+    if (!banner) {
+      banner = document.createElement('div');
+      banner.id = 'swapBanner';
+      banner.className = 'swap-banner';
+      document.getElementById('rosterResult').prepend(banner);
+    }
+    const name = el.querySelector('span[style*="font-weight:500"]')?.textContent || '';
+    banner.innerHTML = `<span>${name} 선택됨 — 스왑할 멤버를 클릭하세요</span><button onclick="cancelSwap()">취소</button>`;
+    banner.style.display = 'flex';
+
+    // 사이드 패널 열기
+    const sPanel = document.getElementById('scheduleSidePanel');
+    if (!sPanel.classList.contains('open')) { sPanel.classList.add('open'); renderSchedulePanel(); }
+
+    // 다른 멤버들 상태 표시
+    document.querySelectorAll('.member-row').forEach(row => {
+      if (row === el) return;
+      const conflict = checkSwapConflict(el, row);
+      if (conflict === '역할불일치') {
+        row.classList.add('swap-blocked');
+      } else if (conflict === '모험단중복' || conflict === '동일인물') {
+        row.classList.add('swap-conflict');
+        row.title = conflict === '모험단중복' ? '모험단 중복 발생' : '동일인물 충돌 발생';
+      } else if (conflict === '같은기수') {
+        row.classList.add('swap-blocked');
+      } else {
+        row.classList.add('swap-available');
+      }
+    });
+
+  } else if (swapState.selected === el) {
+    // 같은 멤버 다시 클릭 → 취소
+    cancelSwap();
+  } else {
+    // 2단계: 스왑 실행
+    const conflict = checkSwapConflict(swapState.selected, el);
+    if (conflict) {
+      cancelSwap();
+      return;
+    }
+    executeSwap(swapState.selected, el);
+  }
+}
+
+function cancelSwap() {
+  swapState.selected = null;
+  document.querySelectorAll('.member-row').forEach(row => {
+    row.classList.remove('swap-selected', 'swap-available', 'swap-blocked', 'swap-conflict');
+    row.title = '';
+    // 핀 복원
+    const mid = row.dataset.mid;
+    if (mid && pinnedMembers[mid]) {
+      row.classList.add('is-pinned');
+      const btn = row.querySelector('.pin-btn');
+      if (btn) btn.classList.add('pinned');
+    }
+  });
+  const banner = document.getElementById('swapBanner');
+  if (banner) banner.style.display = 'none';
+}
+
+function executeSwap(elA, elB) {
+  const parentA = elA.closest('.party-section');
+  const parentB = elB.closest('.party-section');
+  const cardA = elA.closest('.party-card');
+  const cardB = elB.closest('.party-card');
+  const gisuA = elA.dataset.gisu;
+  const gisuB = elB.dataset.gisu;
+
+  // DOM에서 위치 교환: placeholder 사용
+  const placeholderA = document.createElement('div');
+  const placeholderB = document.createElement('div');
+  if (parentA) parentA.insertBefore(placeholderA, elA);
+  else elA.parentNode.insertBefore(placeholderA, elA);
+  if (parentB) parentB.insertBefore(placeholderB, elB);
+  else elB.parentNode.insertBefore(placeholderB, elB);
+  
+  if (parentB) parentB.insertBefore(elA, placeholderB);
+  else elB.parentNode.insertBefore(elA, placeholderB);
+  if (parentA) parentA.insertBefore(elB, placeholderA);
+  else elA.parentNode.insertBefore(elB, placeholderA);
+  
+  placeholderA.remove();
+  placeholderB.remove();
+
+  // data-gisu 교환
+  elA.dataset.gisu = gisuB;
+  elB.dataset.gisu = gisuA;
+
+  // 파티 평균/기수 평균 재계산
+  if (parentA) recalcPartyStats(parentA);
+  if (parentB) recalcPartyStats(parentB);
+  if (cardA) recalcGisuStats(cardA);
+  if (cardB) recalcGisuStats(cardB);
+
+  // 스왑 완료 시각 효과
+  [elA, elB].forEach(el => {
+    el.style.transition = 'box-shadow 0.5s, outline 0.5s';
+    el.style.outline = '2px solid var(--green)';
+    el.style.boxShadow = '0 0 8px rgba(29,158,117,0.3)';
+  });
+  setTimeout(() => {
+    [elA, elB].forEach(el => {
+      el.style.outline = '';
+      el.style.boxShadow = '';
+      el.style.transition = '';
+    });
+  }, 800);
+
+  cancelSwap();
+  // 핀 상태 전체 복원
+  document.querySelectorAll('.member-row[data-mid]').forEach(row => {
+    const mid = row.dataset.mid;
+    if (pinnedMembers[mid]) {
+      row.classList.add('is-pinned');
+      const btn = row.querySelector('.pin-btn');
+      if (btn) btn.classList.add('pinned');
+    } else {
+      row.classList.remove('is-pinned');
+      const btn = row.querySelector('.pin-btn');
+      if (btn) btn.classList.remove('pinned');
+    }
+  });
+  // 사이드 패널 갱신
+  renderSchedulePanel();
+  // 100ms 후 핀 한번 더 복원 (안전장치)
+  setTimeout(() => {
+    document.querySelectorAll('.member-row[data-mid]').forEach(row => {
+      const mid = row.dataset.mid;
+      if (pinnedMembers[mid]) {
+        row.classList.add('is-pinned');
+        const btn = row.querySelector('.pin-btn');
+        if (btn) btn.classList.add('pinned');
+      }
+    });
+  }, 100);
+}
+
+function recalcPartyStats(section) {
+  if (!section) return;
+  const rows = section.querySelectorAll('.member-row');
+  let dealSum = 0, dealCount = 0, bufSum = 0, bufCount = 0, total = 0;
+  rows.forEach(r => {
+    total++;
+    const power = parseFloat(r.dataset.power) || 0;
+    if (r.dataset.role === '딜러' && power > 0) { dealSum += power; dealCount++; }
+    if (r.dataset.role === '버퍼' && power > 0) { bufSum += power; bufCount++; }
+  });
+  const avgD = dealCount ? Math.round(dealSum / dealCount) : 0;
+  const avgB = bufCount ? Math.round(bufSum / bufCount) : 0;
+  const header = section.querySelector('.party-avg');
+  if (header) {
+    header.textContent = total + '명 | 딜 ' + (avgD > 0 ? formatPower(avgD, '딜러') : '-') + ' | 버프 ' + (avgB > 0 ? formatPower(avgB, '버퍼') : '-');
+  }
+}
+
+function recalcGisuStats(card) {
+  if (!card) return;
+  const rows = card.querySelectorAll('.member-row');
+  let dealSum = 0, dealCount = 0, bufSum = 0, bufCount = 0, total = 0;
+  rows.forEach(r => {
+    total++;
+    const power = parseFloat(r.dataset.power) || 0;
+    if (r.dataset.role === '딜러' && power > 0) { dealSum += power; dealCount++; }
+    if (r.dataset.role === '버퍼' && power > 0) { bufSum += power; bufCount++; }
+  });
+  const avgD = dealCount ? Math.round(dealSum / dealCount) : 0;
+  const avgB = bufCount ? Math.round(bufSum / bufCount) : 0;
+  const stats = card.querySelector('.party-stats');
+  if (stats) {
+    stats.textContent = total + '명 | 딜평균 ' + (avgD > 0 ? formatPower(avgD, '딜러') : '-') + ' | 버프평균 ' + (avgB > 0 ? formatPower(avgB, '버퍼') : '-');
+  }
+}
+
+function showScheduleView() {
+  const rosterResult = document.getElementById('rosterResult');
+
+  if (!rosterLocked) {
+    alert('공대표를 고정한 후 스케줄을 확인할 수 있습니다.');
+    return;
+  }
+
+  const gisuCards = rosterResult.querySelectorAll('.party-card');
+  if (!gisuCards || gisuCards.length === 0) {
+    alert('먼저 공대표를 편성해주세요.');
+    return;
+  }
+
+  // 기수별 멤버 매핑
+  const gisuData = {};
+  let totalGisus = 0;
+  gisuCards.forEach(card => {
+    const header = card.querySelector('.party-name');
+    if (!header) return;
+    const text = header.textContent;
+    const match = text.match(/(\d+)기수/);
+    if (!match) return;
+    const gisuNum = parseInt(match[1]);
+    if (gisuNum > totalGisus) totalGisus = gisuNum;
+    gisuData[gisuNum] = [];
+    card.querySelectorAll('.member-row').forEach(row => {
+      const teamSpan = row.querySelector('span[style*="color:var(--text2)"]');
+      const nameSpan = row.querySelector('span[style*="font-weight:500"]');
+      const roleBadge = row.querySelector('.badge-deal, .badge-buf');
+      const teamName = teamSpan ? teamSpan.textContent.trim() : '';
+      const charName = nameSpan ? nameSpan.textContent.trim() : '';
+      const role = roleBadge ? (roleBadge.classList.contains('badge-buf') ? '버퍼' : '딜러') : '딜러';
+      if (teamName) gisuData[gisuNum].push({team: teamName, name: charName, role});
+    });
+  });
+
+  const teamMap = {};
+  for (const [gisu, members] of Object.entries(gisuData)) {
+    for (const m of members) {
+      if (!teamMap[m.team]) teamMap[m.team] = [];
+      teamMap[m.team].push({gisu: parseInt(gisu), role: m.role, name: m.name});
+    }
+  }
+
+  const sortedTeams = Object.entries(teamMap).sort((a,b) => b[1].length - a[1].length);
+
+  // 새 탭용 HTML 생성
+  let body = '';
+  for (const [team, entries] of sortedTeams) {
+    const dealers = entries.filter(e => e.role === '딜러');
+    const buffers = entries.filter(e => e.role === '버퍼');
+    body += '<div style="margin-bottom:16px;border-bottom:1px solid #eee;padding-bottom:12px;">';
+    body += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">';
+    body += '<span style="font-weight:700;font-size:14px;">' + team + '</span>';
+    body += '<span style="font-size:12px;color:#888;">' + entries.length + '짓 참여</span>';
+    body += '<span style="background:#E6F1FB;color:#378ADD;font-size:10px;padding:1px 6px;border-radius:4px;">딜' + dealers.length + '</span>';
+    body += '<span style="background:#E1F5EE;color:#1D9E75;font-size:10px;padding:1px 6px;border-radius:4px;">버' + buffers.length + '</span>';
+    body += '</div>';
+    body += '<div style="display:flex;gap:2px;flex-wrap:wrap;">';
+    for (let g = 1; g <= totalGisus; g++) {
+      const inGisu = entries.filter(e => e.gisu === g);
+      if (inGisu.length > 0) {
+        const roles = inGisu.map(e => e.role === '버퍼' ? '버' : '딜').join(' ');
+        const names = inGisu.map(e => e.name).join(', ');
+        const bgColor = inGisu.some(e => e.role === '버퍼') ? '#1D9E75' : '#378ADD';
+        body += '<div title="' + g + '기수: ' + names + '" style="width:28px;height:24px;background:' + bgColor + ';color:#fff;font-size:9px;display:flex;align-items:center;justify-content:center;border-radius:3px;cursor:default;">' + roles + '</div>';
+      } else {
+        body += '<div style="width:28px;height:24px;background:#f0f0f0;color:#999;font-size:9px;display:flex;align-items:center;justify-content:center;border-radius:3px;opacity:0.4;">' + g + '</div>';
+      }
+    }
+    body += '</div></div>';
+  }
+
+  const newTab = window.open('', '_blank');
+  newTab.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>모험단 스케줄 - 뻑뚱지</title></head><body style="font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;max-width:900px;margin:0 auto;padding:20px;background:#fff;color:#1a1a1a;">');
+  newTab.document.write('<h2 style="font-size:18px;margin-bottom:16px;">플레이어별 참여 일정</h2>');
+  newTab.document.write(body);
+  newTab.document.write('</body></html>');
+  newTab.document.close();
+}
+
+// ── 초기 로드는 initApp()에서 처리 ──
+</script>
+
+<!-- 모험단 설정 모달 -->
+<div id="teamSettingsModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);z-index:1000;align-items:center;justify-content:center;">
+  <div style="background:var(--bg);border-radius:12px;max-width:680px;width:95%;max-height:80vh;display:flex;flex-direction:column;box-shadow:0 8px 32px rgba(0,0,0,0.3);">
+    <div style="padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-shrink:0;">
+      <div>
+        <h3 style="font-size:16px;font-weight:600;margin:0;">모험단 기수 선호 설정</h3>
+        <p style="font-size:11px;color:var(--text2);margin:4px 0 0;">자동 편성 시 각 모험단의 기수 배치 선호도를 설정합니다</p>
+      </div>
+      <span id="teamSettingsCount" style="font-size:12px;color:var(--text2);"></span>
+    </div>
+    <div style="overflow-y:auto;flex:1;">
+      <table style="width:100%;border-collapse:collapse;font-size:13px;">
+        <thead><tr style="border-bottom:1px solid var(--border);">
+          <th style="text-align:left;padding:8px 16px;color:var(--text2);font-weight:500;font-size:11px;">모험단</th>
+          <th style="text-align:center;padding:8px;color:var(--text2);font-weight:500;font-size:11px;">인원</th>
+          <th style="text-align:left;padding:8px 12px;color:var(--text2);font-weight:500;font-size:11px;">기수 선호</th>
+          <th style="text-align:left;padding:8px 12px;color:var(--text2);font-weight:500;font-size:11px;">연공 선호</th>
+          <th style="text-align:left;padding:8px 12px;color:var(--text2);font-weight:500;font-size:11px;">파티장</th>
+        </tr></thead>
+        <tbody id="teamSettingsBody"></tbody>
+      </table>
+    </div>
+    <div style="padding:12px 20px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px;flex-shrink:0;">
+      <button class="btn" onclick="closeTeamSettings()" style="padding:8px 16px;">취소</button>
+      <button class="btn btn-primary" onclick="saveTeamSettings()" style="padding:8px 16px;background:var(--purple);color:#fff;">저장</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- 수정 모달 -->
+<div id="editModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);z-index:1000;align-items:center;justify-content:center;">
+  <div style="background:var(--bg);border-radius:12px;padding:24px;max-width:440px;width:90%;box-shadow:0 8px 32px rgba(0,0,0,0.3);">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <h3 style="font-size:16px;font-weight:600;">공대원 수정</h3>
+      <button onclick="closeEditModal()" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--text2);line-height:1;">&times;</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <div style="display:flex;gap:8px;">
+        <div style="flex:1;"><label style="font-size:11px;color:var(--text2);display:block;margin-bottom:4px;">모험단</label><input id="editTeam" class="input" style="width:100%;"></div>
+        <div style="flex:1;"><label style="font-size:11px;color:var(--text2);display:block;margin-bottom:4px;">캐릭터명</label><input id="editName" class="input" style="width:100%;"></div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <div style="flex:1;"><label style="font-size:11px;color:var(--text2);display:block;margin-bottom:4px;">직업</label><select id="editClass" class="input" style="width:100%;"></select></div>
+        <div style="flex:0 0 80px;"><label style="font-size:11px;color:var(--text2);display:block;margin-bottom:4px;">역할</label><select id="editRole" class="input" style="width:100%;"><option value="딜러">딜러</option><option value="버퍼">버퍼</option></select></div>
+      </div>
+      <div><label style="font-size:11px;color:var(--text2);display:block;margin-bottom:4px;">딜/버프력</label><input id="editPower" class="input" type="number" style="width:100%;" placeholder="던담 링크 입력 시 자동"></div>
+      <div><label style="font-size:11px;color:var(--text2);display:block;margin-bottom:4px;">던담 링크</label><input id="editDundam" class="input" style="width:100%;" placeholder="https://dundam.xyz/..."><div id="editDundamStatus" style="font-size:11px;margin-top:4px;min-height:14px;"></div></div>
+      <div id="editMsg" style="font-size:12px;min-height:16px;"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px;">
+        <button class="btn" onclick="closeEditModal()" style="padding:8px 16px;">취소</button>
+        <button class="btn btn-pr
